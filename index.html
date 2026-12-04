@@ -27,11 +27,15 @@ header{background:#14213D;color:#F6F8FB}
 header .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:flex-end;justify-content:space-between}
 header h1{font-size:clamp(26px,4vw,40px)}
 header p{margin:4px 0 0;color:#B9C7DE;font-size:15px}
+header .hr{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.bigbtn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #8FB4E8;background:transparent;color:#F6F8FB;font:inherit;font-weight:700;cursor:pointer}
+.bigbtn[aria-pressed=true]{background:#F6F8FB;color:#14213D}
+:root.big body{zoom:1.3}
 .safe{background:#FFF4E5;color:#5A3A12;border-left:6px solid #B35C0C;padding:10px 14px;border-radius:8px;font-size:15px;margin-top:16px}
 </style>
 <header><div class="wrap">
 <div><h1>藥丸辨識 網頁展示版</h1><p>拍下藥丸，AI 在你的手機瀏覽器裡辨識，照片不會上傳</p></div>
-<p>WCE 2026 ID151 ｜ 龍華科技大學 電子工程系</p>
+<div class="hr"><button class="bigbtn" id="bigBtn" aria-pressed="false">大字模式</button><p>WCE 2026 ID151 ｜ 龍華科技大學 電子工程系</p></div>
 </div></header>
 
 <style>
@@ -90,17 +94,37 @@ select{min-height:44px;border-radius:12px;border:1px solid var(--line);backgroun
 .t-fix{background:color-mix(in srgb,var(--blue) 18%,transparent);color:var(--blue)}
 .t-no{background:color-mix(in srgb,var(--red) 16%,transparent);color:var(--red)}
 .t-low{background:color-mix(in srgb,var(--amber) 18%,transparent);color:var(--amber)}
+.preset{min-height:40px;padding:0 14px;border-radius:12px;border:1px dashed var(--blue);background:transparent;color:var(--blue);cursor:pointer;font-weight:500}
+#counts{margin-top:12px;display:flex;flex-direction:column;gap:6px}
+.crow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:6px 10px;border:1px solid var(--line);border-radius:10px}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;cursor:pointer}
+.step b{min-width:2.5em;text-align:center;font-variant-numeric:tabular-nums}
+.check{margin:4px 0 12px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.check table{width:100%;border-collapse:collapse;font-size:15px}
+.check th,.check td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
+.check th{background:var(--tint);font-weight:700}
+.check td.n{text-align:right;font-variant-numeric:tabular-nums}
+.check tr:last-child td{border-bottom:0}
+.check .tot{padding:10px;font-weight:700}
+.ok{color:var(--green);font-weight:700}.bad{color:var(--red);font-weight:700}
 .missing{margin-top:10px;font-size:14px;color:var(--red)}
 </style>
 <section>
 <div class="panel rx">
 <h2>藥單核對（選用）</h2>
 <p class="hint">點選藥單上有的藥。AI 第一名不在藥單上、但也可能是藥單上的藥（15% 以上）時，會依藥單改判並提醒你確認。</p>
+<p class="hint" style="margin-top:4px"><b>一鍵套用藥單範例：</b></p>
+<div class="chips" id="presets"></div>
+<p class="hint" style="margin:14px 0 8px"><b>或自己點選藥單上的藥：</b></p>
 <div class="chips" id="chips"></div>
+<div id="counts"></div>
+<p class="hint" id="rxNote" style="margin:10px 0 0"></p>
 </div>
 <div class="panel res">
 <h2>辨識結果</h2>
 <p class="sum" id="sum">還沒有結果。</p>
+<div id="check"></div>
 <div class="list" id="list"></div>
 <div class="missing" id="missing"></div>
 </div>
@@ -148,10 +172,17 @@ const COLORS=['#8E44AD','#C0392B','#1E8449','#7D9D0C','#D35480','#5D6D7E','#B795
 const CARE={long_term:['長期用藥（或依醫囑備用）','先看藥袋：若寫「心悸、緊張時服用」或「需要時服用」，是有症狀再依指示吃的備用藥；若是長期控制血壓或心跳，感覺好轉也請照醫囑繼續服用，要停藥或調整請先問醫師。'],as_directed:['依醫師指示服用','請照醫師指示的時間服用，吃了一陣子沒改善請回診。'],symptom:['症狀緩解用藥','這類藥一般用來緩解不適。是否繼續服用，請依藥袋指示或詢問醫師、藥師。']};
 const ANS=[['still','還很明顯','請依藥袋指示服用；超過藥袋天數仍未改善，請回診。'],['better','好很多','這類藥一般是症狀緩解用藥。是否繼續服用，請依藥袋指示或詢問醫師、藥師。'],['gone','完全沒了','這類藥一般是症狀緩解用藥。是否繼續服用，請依藥袋指示或詢問醫師、藥師。'],['worse','變嚴重','症狀變嚴重，請盡快回診。']];
 const MODELS={small:{n:2,base:'models/small.part',size:28728729},v3:{n:6,base:'models/v3.part',size:101261524}};
+const PRESETS=[
+ {name:'範例照 1 的藥單',rx:{mo_yan:1,ai_shu_teng:1,qu_ke_ning:1,fan_min_bu:1,lai_suo:2,xin_lu:1,mian_ti:1,bi_shu_ke:1}},
+ {name:'範例照 2 的藥單',rx:{wu_yan:1,qu_ke_ning:2,wei_zhi_meng:1}},
+ {name:'樣本 A：感冒',rx:{ai_shu_teng:1,qu_ke_ning:1,bi_shu_ke:1,wu_yan:1,lai_suo:1}},
+ {name:'樣本 B：腸胃',rx:{wei_zhi_meng:1,mo_yan:1,mian_ti:1}},
+ {name:'樣本 C：慢性',rx:{xin_lu:1,fan_min_bu:1,wei_zhi_meng:1},extra:'藥單上另有 1 項 Amoxicillin 500mg 不在本系統的 10 種藥資料庫，照片無法確認，請詢問藥師。'},
+ {name:'清除藥單',rx:{}}];
 const CONF=0.25,IOU=0.45,MIN_ALT=0.15,LOW=0.5;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const sessions={};let cur=null,rx=new Set(),dets=[],img=null,busy=false;
+const sessions={};let cur=null,rx=new Map(),extra='',dets=[],img=null,busy=false;
 
 ort.env.wasm.wasmPaths=new URL('ort/',document.baseURI).href;
 ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;
@@ -220,14 +251,34 @@ function draw(){
 }
 function render(){
   draw();const L=$('list');
+  renderCheck();
   if(!dets.length){L.innerHTML='';$('sum').textContent=img?'沒有找到藥丸。試試把藥丸分開、換素色背景，或改用大模型。':'還沒有結果。';$('missing').textContent='';return}
   const cnt={};dets.forEach(d=>{const id=judge(d).id;cnt[id]=(cnt[id]||0)+1});
   $('sum').textContent=`找到 ${dets.length} 顆：`+Object.entries(cnt).map(([id,n])=>`${D[id].nameZh} ${n}`).join('、');
   L.innerHTML=dets.map((d,n)=>{const j=judge(d),dr=D[j.id],st=j.state?STATE[j.state]:null;
     const sub=j.state==='fix'?`AI 原本認為是 ${esc(D[j.orig].nameZh)}（${Math.round(d.conf*100)}%）；也可能是 ${esc(dr.nameZh)}（${Math.round(j.p*100)}%）`:`第二可能：${esc(second(d))}`;
     return `<button class="pill" data-i="${n}"><img src="img/${esc(j.id)}.jpg" alt=""><span><b>${n+1}. ${esc(dr.nameZh)}</b>${st?`<span class="tag ${st[0]}">${st[1]}</span>`:''}<small>${sub}</small></span><span class="num">${Math.round((j.state==='fix'?j.p:d.conf)*100)}%</span></button>`}).join('');
-  const seen=new Set(dets.map(d=>judge(d).id));const miss=[...rx].filter(id=>!seen.has(id));
+  const seen=new Set(dets.map(d=>judge(d).id));const miss=[...rx.keys()].filter(id=>!seen.has(id));
   $('missing').textContent=miss.length?'藥單上有、照片裡沒找到：'+miss.map(id=>D[id].nameZh).join('、'):'';
+}
+function renderCheck(){
+  const C=$('check');
+  if(!rx.size||!img){C.innerHTML='';return}
+  const cnt={};dets.forEach(d=>{const id=judge(d).id;cnt[id]=(cnt[id]||0)+1});
+  let exp=0,bad=0;
+  const rows=[...rx].map(([id,n])=>{exp+=n;const f=cnt[id]||0,diff=f-n;if(diff)bad++;
+    return `<tr><td>${esc(D[id].nameZh)}</td><td class="n">${n}</td><td class="n">${f}</td><td class="${diff?'bad':'ok'}">${diff===0?'✓ 相符':diff<0?`少 ${-diff} 顆`:`多 ${diff} 顆`}</td></tr>`}).join('');
+  const out=Object.entries(cnt).filter(([id])=>!rx.has(id));
+  const outRows=out.map(([id,f])=>{bad++;return `<tr><td>${esc(D[id].nameZh)}</td><td class="n">0</td><td class="n">${f}</td><td class="bad">✗ 藥單上沒有</td></tr>`}).join('');
+  const tot=dets.length;
+  C.innerHTML=`<div class="check"><table><thead><tr><th>顆數核對</th><th class="n">應有</th><th class="n">找到</th><th>結果</th></tr></thead><tbody>${rows}${outRows}</tbody></table>
+  <div class="tot ${bad?'bad':'ok'}">${bad?`⚠ 有 ${bad} 項不一致：應有 ${exp} 顆，找到 ${tot} 顆。請逐顆確認，並對照藥袋或詢問藥師。`:`✓ 全部相符：應有 ${exp} 顆，找到 ${tot} 顆。`}</div></div>`;
+}
+function renderRx(){
+  $('chips').querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',rx.has(b.dataset.id)));
+  $('counts').innerHTML=rx.size?`<p class="hint" style="margin:0 0 4px"><b>每包應有顆數（照藥袋填）：</b></p>`+[...rx].map(([id,n])=>`<div class="crow"><span>${esc(D[id].nameZh)}</span><span class="step"><button data-id="${id}" data-d="-1" aria-label="${esc(D[id].nameZh)}減一">−</button><b>${n} 顆</b><button data-id="${id}" data-d="1" aria-label="${esc(D[id].nameZh)}加一">＋</button></span></div>`).join(''):'';
+  $('rxNote').textContent=extra;
+  render();
 }
 function second(d){let bi=-1,bp=0;d.probs.forEach((p,k)=>{if(k!==d.cls&&p>bp){bp=p;bi=k}});return bi<0||bp<0.05?'無':`${D[ORDER[bi]].nameZh} ${Math.round(bp*100)}%`}
 
@@ -262,7 +313,13 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDlg()});
 $('list').addEventListener('click',e=>{const b=e.target.closest('.pill');if(b)openDrug(+b.dataset.i)});
 
 $('chips').innerHTML=ORDER.map(id=>`<button class="chip" data-id="${id}" aria-pressed="false">${esc(D[id].nameZh)}</button>`).join('');
-$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const id=b.dataset.id;rx.has(id)?rx.delete(id):rx.add(id);b.setAttribute('aria-pressed',rx.has(id));render()});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const id=b.dataset.id;rx.has(id)?rx.delete(id):rx.set(id,1);renderRx()});
+$('presets').innerHTML=PRESETS.map((p,i)=>`<button class="preset" data-p="${i}">${esc(p.name)}</button>`).join('');
+$('presets').addEventListener('click',e=>{const b=e.target.closest('.preset');if(!b)return;const p=PRESETS[+b.dataset.p];rx=new Map(Object.entries(p.rx));extra=p.extra||'';renderRx()});
+$('counts').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(!b)return;const id=b.dataset.id,n=Math.max(1,Math.min(20,(rx.get(id)||1)+ +b.dataset.d));rx.set(id,n);renderRx()});
+{let on=false;try{on=localStorage.getItem('pillBig')==='1'}catch(e){}
+ const setBig=v=>{on=v;document.documentElement.classList.toggle('big',v);$('bigBtn').setAttribute('aria-pressed',v);$('bigBtn').textContent=v?'一般字體':'大字模式';try{localStorage.setItem('pillBig',v?'1':'0')}catch(e){}if(img)draw()};
+ setBig(on);$('bigBtn').onclick=()=>setBig(!on);}
 $('file').addEventListener('change',e=>{const f=e.target.files[0];if(f){if(cur)URL.revokeObjectURL(cur);cur=URL.createObjectURL(f);run(cur)}e.target.value=''});
 $('s1').onclick=()=>run('samples/sample1.jpg');
 $('s2').onclick=()=>run('samples/sample2.jpg');
