@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>藥丸辨識網頁版</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700&display=swap">
+<style>
+/* VOICE: clinical, calm, trustworthy — a pharmacist's counter tool, not a toy.
+   IDEA: a dispensing tray under a lamp: the photo is the tray, each pill gets a labelled tag.
+   PICTURE: the user's photo with drawn tags, large, then a list of pill cards.
+   COLOUR and TYPE: deep ink blue + paper; green/blue/red only for 藥單核對 states; Noto Serif TC titles, Noto Sans TC text.
+   LAYOUT: one calm column on phones; on wide screens photo left, results right. */
+:root{color-scheme:light dark;--bg:light-dark(#F6F8FB,#0F1726);--card:light-dark(#FFFFFF,#18233A);--ink:light-dark(#14213D,#E8EEF8);--muted:light-dark(#4A5568,#A9B6CC);--line:light-dark(#D5DEEA,#2A3754);--blue:light-dark(#2B5FA8,#7FA9EC);--green:light-dark(#1F7A4D,#6FCF9A);--red:light-dark(#B3261E,#F28B82);--amber:light-dark(#8A5A00,#F2C46B);--tint:light-dark(#E6EDF6,#1E2B45)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'Noto Sans TC',system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:'Noto Serif TC',Georgia,serif;line-height:1.15;margin:0;text-wrap:balance}
+button,select,input{font:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,32px) max(4vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:#14213D;color:#F6F8FB}
+header .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:flex-end;justify-content:space-between}
+header h1{font-size:clamp(26px,4vw,40px)}
+header p{margin:4px 0 0;color:#B9C7DE;font-size:15px}
+.safe{background:#FFF4E5;color:#5A3A12;border-left:6px solid #B35C0C;padding:10px 14px;border-radius:8px;font-size:15px;margin-top:16px}
+</style>
+<header><div class="wrap">
+<div><h1>藥丸辨識 網頁展示版</h1><p>拍下藥丸，AI 在你的手機瀏覽器裡辨識，照片不會上傳</p></div>
+<p>WCE 2026 ID151 ｜ 龍華科技大學 電子工程系</p>
+</div></header>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-weight:500}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn:focus-visible,.chip:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.btn[disabled]{opacity:.5;cursor:default}
+label.file{position:relative;overflow:hidden}
+label.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+select{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;font-size:16px}
+.status{font-size:14px;color:var(--muted);margin:10px 0 0;min-height:1.6em}
+.bar{height:6px;background:var(--tint);border-radius:99px;overflow:hidden;margin-top:6px;display:none}
+.bar i{display:block;height:100%;width:0;background:var(--blue)}
+.stage{position:relative;margin-top:14px;border-radius:12px;overflow:hidden;background:var(--tint);min-height:280px;display:grid;place-items:center}
+.stage canvas{display:block;width:100%;height:auto}
+.empty{color:var(--muted);text-align:center;padding:40px 16px;font-size:15px}
+</style>
+<main class="wrap">
+<div class="grid">
+<section class="panel">
+<div class="controls">
+<label class="btn primary file">📷 拍照／選照片<input id="file" type="file" accept="image/*"></label>
+<button class="btn" id="s1">範例照 1</button>
+<button class="btn" id="s2">範例照 2</button>
+<select id="model" aria-label="辨識模型">
+<option value="small">快速：小模型（約 29 MB）</option>
+<option value="v3">精準：大模型 v3（約 101 MB，較慢）</option>
+</select>
+</div>
+<p class="status" id="status">選一張照片開始。第一次會下載模型，之後同一頁不用再下載。</p>
+<div class="bar" id="bar"><i id="barI"></i></div>
+<div class="stage" id="stage"><div class="empty" id="empty">藥丸放在素色背景上、彼此分開，<br>手機離藥丸約 15 公分拍攝，辨識效果最好。</div><canvas id="cv" hidden></canvas></div>
+<p class="safe"><b>僅供參考，不可作為用藥依據。</b>辨識結果只是 AI 候選，請以藥袋標示為準，不確定請詢問醫師或藥師。</p>
+</section>
+
+<style>
+.rx h2,.res h2{font-size:22px;margin-bottom:6px}
+.rx p.hint{margin:0 0 10px;color:var(--muted);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.res{margin-top:18px}
+.sum{font-size:15px;color:var(--muted);margin:0 0 10px}
+.list{display:flex;flex-direction:column;gap:10px}
+.pill{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;text-align:left;color:var(--ink);width:100%}
+.pill img{width:56px;height:56px;object-fit:cover;border-radius:8px}
+.pill b{font-size:17px}
+.pill small{display:block;color:var(--muted);font-size:13px;line-height:1.4}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;margin-left:6px;vertical-align:2px;white-space:nowrap}
+.t-on{background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green)}
+.t-fix{background:color-mix(in srgb,var(--blue) 18%,transparent);color:var(--blue)}
+.t-no{background:color-mix(in srgb,var(--red) 16%,transparent);color:var(--red)}
+.t-low{background:color-mix(in srgb,var(--amber) 18%,transparent);color:var(--amber)}
+.missing{margin-top:10px;font-size:14px;color:var(--red)}
+</style>
+<section>
+<div class="panel rx">
+<h2>藥單核對（選用）</h2>
+<p class="hint">點選藥單上有的藥。AI 第一名不在藥單上、但也可能是藥單上的藥（15% 以上）時，會依藥單改判並提醒你確認。</p>
+<div class="chips" id="chips"></div>
+</div>
+<div class="panel res">
+<h2>辨識結果</h2>
+<p class="sum" id="sum">還沒有結果。</p>
+<div class="list" id="list"></div>
+<div class="missing" id="missing"></div>
+</div>
+</section>
+</div>
+</main>
+
+<style>
+.dlg{position:fixed;inset:0;background:rgba(10,16,30,.55);display:none;align-items:flex-end;justify-content:center;z-index:10;padding:0}
+.dlg.open{display:flex}
+.sheet{background:var(--card);color:var(--ink);width:min(720px,100%);max-height:90vh;overflow:auto;border-radius:18px 18px 0 0;padding:20px}
+@media(min-width:720px){.dlg{align-items:center}.sheet{border-radius:18px}}
+.sheet header{all:unset;display:flex;gap:14px;align-items:center}
+.sheet header img{width:84px;height:84px;object-fit:cover;border-radius:12px}
+.sheet h2{font-size:26px}
+.sheet .en{color:var(--muted);font-size:14px}
+dl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:6px 12px;margin:16px 0;font-size:15px}
+dt{color:var(--muted)}dd{margin:0}
+.care{border-radius:12px;padding:14px;margin-top:8px}
+.care h3{margin:0 0 6px;font-size:17px}
+.care p{margin:0 0 8px;font-size:15px}
+.c-long_term{background:light-dark(#FDE7E7,#3A1D22);color:light-dark(#7A1A1A,#F6C9C9)}
+.c-as_directed{background:light-dark(#E3EEFB,#1C2E4D);color:light-dark(#123E73,#C8DCF7)}
+.c-symptom{background:light-dark(#E5F4E8,#18352A);color:light-dark(#1B5E20,#C6EBD0)}
+.q{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+.q button{min-height:44px;border-radius:10px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer}
+.q button[aria-pressed=true]{font-weight:700;background:rgba(255,255,255,.35)}
+.reply{font-weight:700}
+.close{float:right;min-height:44px;min-width:44px;border:0;background:transparent;color:var(--ink);font-size:26px;cursor:pointer}
+footer{color:var(--muted);font-size:13px}
+</style>
+<div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dName"><div class="sheet" id="sheet"></div></div>
+
+<footer class="wrap">
+<p>模型：YOLOv9（小模型 YOLOv9-S／大模型 v3 YOLOv9-C），在瀏覽器以 ONNX Runtime Web 執行。59 張獨立考題上，v3 正確率 80.1%、小模型 69.4%，只代表該批照片。藥品資料取自食藥署公開資料，用藥類型依公開衛教資料整理，未經藥師審閱。</p>
+</footer>
+
+<script src="ort/ort.wasm.min.js"></script>
+<script>
+{
+const DRUGS=[{"id":"ai_shu_teng","licenseId":"衛署藥製字第032320號","nameZh":"愛舒疼","nameEn":"ACETAL TABLET 500MG (ACETAMINOPHEN) \"PURZER\"","ingredient":"ACETAMINOPHEN (PARACETAMOL)","dosageForm":"錠劑","shape":"長圓形","colors":"黃","marking":"一面刻 PURZER，另一面刻 07 07，中間有切割線","indication":"退燒、止痛（緩解頭痛、牙痛、咽喉痛、關節痛、神經痛、肌肉酸痛、月經痛）。","careType":"symptom","careNote":"注意不要和其他含 acetaminophen 的感冒藥重複吃。"},{"id":"lai_suo","licenseId":"衛署藥製字第033531號","nameZh":"來縮酵素","nameEn":"LYSOZYME TABLETS 90MG \"SINPHAR\"","ingredient":"LYSOZYME (CHLORIDE)","dosageForm":"錠劑","shape":"三角形","colors":"白","marking":"一面有切割線，無刻字","indication":"慢性副鼻腔炎、呼吸器疾患所伴隨之膿痰喀出困難、手術中、後之出血（齒科、泌尿科領域）。","careType":"symptom","careNote":"對雞蛋（蛋白）過敏者不可服用。"},{"id":"mian_ti","licenseId":"衛署藥製字第008676號","nameZh":"免涕","nameEn":"BENTEA \"JENN MAW\"","ingredient":"CHLORPHENIRAMINE MALEATE、DL-METHYLEPHEDRINE HCL","dosageForm":"膠囊劑","shape":"膠囊形","colors":"橘、透明","marking":"膠囊一端橘紅色、一端透明，內含黃、白、粉紅色顆粒，無印字","indication":"緩解過敏性鼻炎、枯草熱所引起之相關症狀（鼻塞、流鼻水、打噴嚏、眼睛及喉部搔癢）。","careType":"symptom","careNote":"容易嗜睡，吃藥後避免開車、騎車；高血壓、青光眼、攝護腺肥大者先問醫師。"},{"id":"wu_yan","licenseId":"","nameZh":"勿炎","nameEn":"BROAIN S.C.","ingredient":"BROMELAIN（鳳梨酵素）","dosageForm":"糖衣錠","shape":"圓形","colors":"綠","marking":"無刻字，表面光滑","indication":"手術後及外傷後腫脹之緩解、副鼻腔炎、乳房鬱積、呼吸器疾患隨伴喀痰喀出困難、痔核。","careType":"symptom","careNote":"腫脹沒有改善或變嚴重請回診，不確定先問藥師。"},{"id":"qu_ke_ning","licenseId":"衛署藥製字第027598號","nameZh":"去咳寧","nameEn":"FUCOU CAPSULES \"H.S.\"","ingredient":"DEXTROMETHORPHAN HBR、POTASSIUM CRESOLSULFONATE、LYSOZYME CHLORIDE","dosageForm":"膠囊劑","shape":"膠囊形","colors":"綠、黃","marking":"黃綠色膠囊，兩端皆印黑字 HS 52","indication":"鎮咳、袪痰。","careType":"symptom","careNote":"可能嗜睡；含溶菌酶（Lysozyme），對雞蛋（蛋白）過敏者不可服用；和化痰藥一起吃時，有痰仍要咳出來。"},{"id":"xin_lu","licenseId":"衛署藥製字第009102號","nameZh":"心律","nameEn":"PROPRANOLOL TABLETS 10MG","ingredient":"PROPRANOLOL HCL","dosageForm":"錠劑","shape":"圓形","colors":"粉紅","marking":"一面有切割線及模糊刻字，另一面無刻字","indication":"狹心症、不整律（上心室性不整律、心室性心搏過速）、原發性及腎性高血壓、偏頭痛、控制原發性震顫、控制焦慮性心搏過速、甲狀腺毒症的輔助劑、親鉻細胞瘤。","careType":"long_term","careNote":"突然停藥可能出現心悸、發抖、盜汗等反應。"},{"id":"bi_shu_ke","licenseId":"衛署藥製字第009038號","nameZh":"必舒咳","nameEn":"BISCO TABLETS 8MG","ingredient":"BROMHEXINE HCL","dosageForm":"錠劑","shape":"圓形","colors":"白","marking":"一面刻 STD 111 並有切割線，另一面無刻字","indication":"祛痰。","careType":"symptom","careNote":"剛吃時痰可能變多，是正常現象；多喝溫開水有助於痰液排出。"},{"id":"fan_min_bu","licenseId":"衛署藥製字第032292號","nameZh":"汎敏補","nameEn":"PANCOBAMIN CAPSULE 500MCG (MECOBALAMIN) \"PANBIOTIC\"","ingredient":"MECOBALAMIN","dosageForm":"膠囊劑","shape":"膠囊形","colors":"紅、棕","marking":"紅棕色膠囊，印白字 Panbiotic 及標誌","indication":"巨紅血球性貧血，各種週邊（末梢）性神經代謝機能障害症等，維他命 B12 缺乏症候群。","careType":"as_directed","careNote":"不要自己長期一直吃。"},{"id":"wei_zhi_meng","licenseId":"衛署藥製字第003019號","nameZh":"胃之盟","nameEn":"WEITUMON TABLETS","ingredient":"DICYCLOMINE HCL、MAGNESIUM OXIDE、ALUMINUM HYDROXIDE GEL","dosageForm":"錠劑","shape":"圓形","colors":"綠","marking":"一面有切割線，另一面有 W 形（閃電狀）標誌","indication":"胃、十二指腸潰瘍、胃酸過多症、胃炎、胃痛、潰瘍性及痙攣性大腸炎。","careType":"symptom","careNote":"長期胃痛要回診；若同時要吃其他藥，先問藥師要不要錯開服用時間。"},{"id":"mo_yan","licenseId":"衛署藥製字第032413號","nameZh":"莫炎","nameEn":"MEFEN F.C TABLETS 500MG (MEFENAMIC ACID) \"CHINTENG\"","ingredient":"MEFENAMIC ACID","dosageForm":"錠劑","shape":"橢圓形","colors":"黃","marking":"無刻字","indication":"神經痛、關節痛、頭痛、牙痛、肌肉痛、腰痛、月經痛、產後痛、手術後痛以及其他炎症伴隨之疼痛。","careType":"symptom","careNote":"建議飯後服用以減少胃部不適；腸胃不適或有胃潰瘍病史要告訴醫師。"}];
+const ORDER=['lai_suo','mian_ti','wu_yan','qu_ke_ning','xin_lu','bi_shu_ke','ai_shu_teng','fan_min_bu','wei_zhi_meng','mo_yan'];
+const D=Object.fromEntries(DRUGS.map(d=>[d.id,d]));
+const COLORS=['#8E44AD','#C0392B','#1E8449','#7D9D0C','#D35480','#5D6D7E','#B7950B','#922B21','#117A65','#CA6F1E'];
+const CARE={long_term:['長期用藥（或依醫囑備用）','先看藥袋：若寫「心悸、緊張時服用」或「需要時服用」，是有症狀再依指示吃的備用藥；若是長期控制血壓或心跳，感覺好轉也請照醫囑繼續服用，要停藥或調整請先問醫師。'],as_directed:['依醫師指示服用','請照醫師指示的時間服用，吃了一陣子沒改善請回診。'],symptom:['症狀緩解用藥','這類藥一般用來緩解不適。是否繼續服用，請依藥袋指示或詢問醫師、藥師。']};
+const ANS=[['still','還很明顯','請依藥袋指示服用；超過藥袋天數仍未改善，請回診。'],['better','好很多','這類藥一般是症狀緩解用藥。是否繼續服用，請依藥袋指示或詢問醫師、藥師。'],['gone','完全沒了','這類藥一般是症狀緩解用藥。是否繼續服用，請依藥袋指示或詢問醫師、藥師。'],['worse','變嚴重','症狀變嚴重，請盡快回診。']];
+const MODELS={small:{n:2,base:'models/small.part',size:28728729},v3:{n:6,base:'models/v3.part',size:101261524}};
+const CONF=0.25,IOU=0.45,MIN_ALT=0.15,LOW=0.5;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sessions={};let cur=null,rx=new Set(),dets=[],img=null,busy=false;
+
+ort.env.wasm.wasmPaths=new URL('ort/',document.baseURI).href;
+ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;
+
+function setStatus(t,p){$('status').textContent=t;const b=$('bar');if(p==null){b.style.display='none'}else{b.style.display='block';$('barI').style.width=Math.round(p*100)+'%'}}
+
+async function fetchBytes(m){
+  const out=new Uint8Array(m.size);let off=0;
+  for(let i=0;i<m.n;i++){
+    const r=await fetch(m.base+i+'.bin');if(!r.ok)throw new Error('下載失敗（'+r.status+'）');
+    const rd=r.body.getReader();
+    for(;;){const {done,value}=await rd.read();if(done)break;out.set(value,off);off+=value.length;setStatus(`下載模型中… ${(off/1048576).toFixed(1)} / ${(m.size/1048576).toFixed(0)} MB`,off/m.size)}
+  }
+  if(off!==m.size)throw new Error('模型檔不完整');
+  return out;
+}
+async function getSession(k){
+  if(sessions[k])return sessions[k];
+  const bytes=await fetchBytes(MODELS[k]);
+  setStatus('載入模型中…（大模型可能要 10 秒以上）',null);
+  sessions[k]=await ort.InferenceSession.create(bytes,{executionProviders:['wasm'],graphOptimizationLevel:'all'});
+  return sessions[k];
+}
+
+function letterbox(im){
+  const c=document.createElement('canvas');c.width=c.height=640;const g=c.getContext('2d',{willReadFrequently:true});
+  g.fillStyle='rgb(114,114,114)';g.fillRect(0,0,640,640);
+  const s=640/Math.max(im.naturalWidth,im.naturalHeight),w=Math.round(im.naturalWidth*s),h=Math.round(im.naturalHeight*s),px=Math.floor((640-w)/2),py=Math.floor((640-h)/2);
+  g.drawImage(im,px,py,w,h);
+  const d=g.getImageData(0,0,640,640).data,N=640*640,t=new Float32Array(3*N);
+  for(let i=0;i<N;i++){t[i]=d[i*4]/255;t[N+i]=d[i*4+1]/255;t[2*N+i]=d[i*4+2]/255}
+  return {t,s,px,py};
+}
+function decode(out,s,px,py){
+  const A=8400,nc=10,c=[];
+  for(let a=0;a<A;a++){let best=0,bi=0;for(let k=0;k<nc;k++){const v=out[(4+k)*A+a];if(v>best){best=v;bi=k}}
+    if(best<CONF)continue;
+    const cx=out[a],cy=out[A+a],w=out[2*A+a],h=out[3*A+a];
+    const probs=[];for(let k=0;k<nc;k++)probs.push(out[(4+k)*A+a]);
+    c.push({x1:(cx-w/2-px)/s,y1:(cy-h/2-py)/s,x2:(cx+w/2-px)/s,y2:(cy+h/2-py)/s,conf:best,cls:bi,probs});}
+  c.sort((a,b)=>b.conf-a.conf);const keep=[];
+  for(const b of c){if(keep.every(k=>iou(k,b)<IOU))keep.push(b)}
+  return keep;
+}
+function iou(a,b){const w=Math.max(0,Math.min(a.x2,b.x2)-Math.max(a.x1,b.x1)),h=Math.max(0,Math.min(a.y2,b.y2)-Math.max(a.y1,b.y1)),i=w*h;return i/((a.x2-a.x1)*(a.y2-a.y1)+(b.x2-b.x1)*(b.y2-b.y1)-i)}
+
+function judge(d){
+  const top=ORDER[d.cls];
+  if(!rx.size)return {id:top,state:d.conf<LOW?'low':'',orig:null};
+  if(rx.has(top))return {id:top,state:'on',orig:null};
+  let bi=-1,bp=0;ORDER.forEach((id,k)=>{if(rx.has(id)&&d.probs[k]>bp){bp=d.probs[k];bi=k}});
+  if(bi>=0&&bp>=MIN_ALT)return {id:ORDER[bi],state:'fix',orig:top,p:bp};
+  return {id:top,state:'no',orig:null};
+}
+const STATE={on:['t-on','✓ 藥單上的藥','#1F7A4D'],fix:['t-fix','依藥單改判，請確認','#2B5FA8'],no:['t-no','✗ 藥單上沒有','#B3261E'],low:['t-low','不確定','#8A5A00']};
+
+function draw(){
+  const cv=$('cv');if(!img)return;cv.hidden=false;$('empty').hidden=true;
+  const W=img.naturalWidth,H=img.naturalHeight,sc=Math.min(1,1400/Math.max(W,H));cv.width=Math.round(W*sc);cv.height=Math.round(H*sc);
+  const g=cv.getContext('2d');g.drawImage(img,0,0,cv.width,cv.height);
+  const lw=Math.max(3,cv.width/300),fs=Math.max(16,Math.round(cv.width/38));g.font=`700 ${fs}px 'Noto Sans TC',sans-serif`;
+  dets.forEach((d,n)=>{const j=judge(d),col=j.state&&STATE[j.state]?STATE[j.state][2]:COLORS[ORDER.indexOf(j.id)];
+    const x=d.x1*sc,y=d.y1*sc,w=(d.x2-d.x1)*sc,h=(d.y2-d.y1)*sc;g.lineWidth=lw;g.strokeStyle=col;g.strokeRect(x,y,w,h);
+    const t=`${n+1} ${D[j.id].nameZh}`,tw=g.measureText(t).width+12,ty=y>fs+8?y-fs-8:y+h;
+    g.fillStyle=col;g.fillRect(x,ty,tw,fs+8);g.fillStyle='#fff';g.fillText(t,x+6,ty+fs);});
+}
+function render(){
+  draw();const L=$('list');
+  if(!dets.length){L.innerHTML='';$('sum').textContent=img?'沒有找到藥丸。試試把藥丸分開、換素色背景，或改用大模型。':'還沒有結果。';$('missing').textContent='';return}
+  const cnt={};dets.forEach(d=>{const id=judge(d).id;cnt[id]=(cnt[id]||0)+1});
+  $('sum').textContent=`找到 ${dets.length} 顆：`+Object.entries(cnt).map(([id,n])=>`${D[id].nameZh} ${n}`).join('、');
+  L.innerHTML=dets.map((d,n)=>{const j=judge(d),dr=D[j.id],st=j.state?STATE[j.state]:null;
+    const sub=j.state==='fix'?`AI 原本認為是 ${esc(D[j.orig].nameZh)}（${Math.round(d.conf*100)}%）；也可能是 ${esc(dr.nameZh)}（${Math.round(j.p*100)}%）`:`第二可能：${esc(second(d))}`;
+    return `<button class="pill" data-i="${n}"><img src="img/${esc(j.id)}.jpg" alt=""><span><b>${n+1}. ${esc(dr.nameZh)}</b>${st?`<span class="tag ${st[0]}">${st[1]}</span>`:''}<small>${sub}</small></span><span class="num">${Math.round((j.state==='fix'?j.p:d.conf)*100)}%</span></button>`}).join('');
+  const seen=new Set(dets.map(d=>judge(d).id));const miss=[...rx].filter(id=>!seen.has(id));
+  $('missing').textContent=miss.length?'藥單上有、照片裡沒找到：'+miss.map(id=>D[id].nameZh).join('、'):'';
+}
+function second(d){let bi=-1,bp=0;d.probs.forEach((p,k)=>{if(k!==d.cls&&p>bp){bp=p;bi=k}});return bi<0||bp<0.05?'無':`${D[ORDER[bi]].nameZh} ${Math.round(bp*100)}%`}
+
+async function run(src){
+  if(busy)return;busy=true;$('model').disabled=true;
+  try{
+    img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('照片讀不到，請換一張'));i.src=src});
+    dets=[];render();
+    const k=$('model').value,ses=await getSession(k);
+    setStatus('辨識中…',null);await new Promise(r=>setTimeout(r,30));
+    const {t,s,px,py}=letterbox(img),t0=performance.now();
+    const o=await ses.run({[ses.inputNames[0]]:new ort.Tensor('float32',t,[1,3,640,640])});
+    const ms=performance.now()-t0;dets=decode(o[ses.outputNames[0]].data,s,px,py);
+    render();setStatus(`完成：${k==='v3'?'大模型 v3':'小模型'}，辨識 ${(ms/1000).toFixed(1)} 秒。點下方任一顆看藥品資訊與用藥提醒。`,null);
+  }catch(e){setStatus('出錯了：'+(e&&e.message||e)+'。可以重新整理頁面，或改用小模型再試。',null)}
+  finally{busy=false;$('model').disabled=false}
+}
+
+function openDrug(i){
+  const d=dets[i],j=judge(d),dr=D[j.id],c=CARE[dr.careType];
+  const top3=d.probs.map((p,k)=>[p,k]).sort((a,b)=>b[0]-a[0]).slice(0,3).filter(x=>x[0]>=0.05).map(([p,k])=>`${D[ORDER[k]].nameZh} ${Math.round(p*100)}%`).join('、');
+  $('sheet').innerHTML=`<button class="close" id="x" aria-label="關閉">×</button><header><img src="img/${esc(j.id)}.jpg" alt="${esc(dr.nameZh)}資料庫照片"><div><h2 id="dName">${esc(dr.nameZh)}</h2><div class="en">${esc(dr.nameEn)}</div></div></header>
+  <dl><dt>AI 候選</dt><dd>${esc(top3)}</dd><dt>許可證字號</dt><dd>${esc(dr.licenseId||'—')}</dd><dt>主成分</dt><dd>${esc(dr.ingredient)}</dd><dt>外觀</dt><dd>${esc([dr.colors,dr.shape,dr.marking].filter(Boolean).join('，'))}</dd><dt>適應症</dt><dd>${esc(dr.indication)}</dd></dl>
+  ${c?`<div class="care c-${esc(dr.careType)}"><h3>${c[0]}</h3><p>${c[1]}</p>${dr.careNote?`<p>提醒：${esc(dr.careNote)}</p>`:''}${dr.careType==='symptom'?`<p><b>這些症狀現在怎麼樣？</b></p><div class="q">${ANS.map(a=>`<button data-a="${a[0]}" aria-pressed="false">${a[1]}</button>`).join('')}</div><p class="reply" id="reply"></p>`:''}<p><b>僅供參考，不可作為用藥依據。不確定請攜帶藥袋詢問醫師或藥師。</b></p><p style="font-size:13px;margin:0">用藥類型依公開衛教資料整理，未經藥師審閱。</p></div>`:''}`;
+  $('dlg').classList.add('open');$('x').focus();
+  $('x').onclick=closeDlg;
+  $('sheet').querySelectorAll('.q button').forEach(b=>b.onclick=()=>{$('sheet').querySelectorAll('.q button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('reply').textContent=ANS.find(a=>a[0]===b.dataset.a)[2]});
+}
+function closeDlg(){$('dlg').classList.remove('open')}
+$('dlg').addEventListener('click',e=>{if(e.target.id==='dlg')closeDlg()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDlg()});
+$('list').addEventListener('click',e=>{const b=e.target.closest('.pill');if(b)openDrug(+b.dataset.i)});
+
+$('chips').innerHTML=ORDER.map(id=>`<button class="chip" data-id="${id}" aria-pressed="false">${esc(D[id].nameZh)}</button>`).join('');
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const id=b.dataset.id;rx.has(id)?rx.delete(id):rx.add(id);b.setAttribute('aria-pressed',rx.has(id));render()});
+$('file').addEventListener('change',e=>{const f=e.target.files[0];if(f){if(cur)URL.revokeObjectURL(cur);cur=URL.createObjectURL(f);run(cur)}e.target.value=''});
+$('s1').onclick=()=>run('samples/sample1.jpg');
+$('s2').onclick=()=>run('samples/sample2.jpg');
+$('model').addEventListener('change',()=>{if(img&&!busy)run(img.src)});
+}
+</script>
+</body>
+</html>
