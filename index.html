@@ -231,13 +231,14 @@ function iou(a,b){const w=Math.max(0,Math.min(a.x2,b.x2)-Math.max(a.x1,b.x1)),h=
 
 function judge(d){
   const top=ORDER[d.cls];
-  if(!rx.size)return {id:top,state:d.conf<LOW?'low':'',orig:null};
+  if(d.conf<LOW)return {id:top,state:'low',orig:null};  // 信心偏低：一律不確定、不算進顆數（和 App／樹莓派相同）
+  if(!rx.size)return {id:top,state:'',orig:null};
   if(rx.has(top))return {id:top,state:'on',orig:null};
   let bi=-1,bp=0;ORDER.forEach((id,k)=>{if(rx.has(id)&&d.probs[k]>bp){bp=d.probs[k];bi=k}});
   if(bi>=0&&bp>=MIN_ALT)return {id:ORDER[bi],state:'fix',orig:top,p:bp};
   return {id:top,state:'no',orig:null};
 }
-const STATE={on:['t-on','✓ 藥單上的藥','#1F7A4D'],fix:['t-fix','依藥單改判，請確認','#2B5FA8'],no:['t-no','✗ 藥單上沒有','#B3261E'],low:['t-low','不確定','#8A5A00']};
+const STATE={on:['t-on','✓ 藥單上的藥','#1F7A4D'],fix:['t-fix','依藥單改判，請確認','#2B5FA8'],no:['t-no','✗ 藥單上沒有','#B3261E'],low:['t-low','不確定（沒算進顆數，請人工確認）','#8A5A00']};
 
 function draw(){
   const cv=$('cv');if(!img)return;cv.hidden=false;$('empty').hidden=true;
@@ -253,25 +254,27 @@ function render(){
   draw();const L=$('list');
   renderCheck();
   if(!dets.length){L.innerHTML='';$('sum').textContent=img?'沒有找到藥丸。試試把藥丸分開、換素色背景，或改用大模型。':'還沒有結果。';$('missing').textContent='';return}
-  const cnt={};dets.forEach(d=>{const id=judge(d).id;cnt[id]=(cnt[id]||0)+1});
-  $('sum').textContent=`找到 ${dets.length} 顆：`+Object.entries(cnt).map(([id,n])=>`${D[id].nameZh} ${n}`).join('、');
+  const cnt={};let unsure=0;dets.forEach(d=>{const j=judge(d);if(j.state==='low'){unsure++;return}cnt[j.id]=(cnt[j.id]||0)+1});
+  $('sum').textContent=`找到 ${dets.length} 顆：`+Object.entries(cnt).map(([id,n])=>`${D[id].nameZh} ${n}`).join('、')+(unsure?`；另有 ${unsure} 顆不確定，請人工確認`:'');
   L.innerHTML=dets.map((d,n)=>{const j=judge(d),dr=D[j.id],st=j.state?STATE[j.state]:null;
     const sub=j.state==='fix'?`AI 原本認為是 ${esc(D[j.orig].nameZh)}（${Math.round(d.conf*100)}%）；也可能是 ${esc(dr.nameZh)}（${Math.round(j.p*100)}%）`:`第二可能：${esc(second(d))}`;
     return `<button class="pill" data-i="${n}"><img src="img/${esc(j.id)}.jpg" alt=""><span><b>${n+1}. ${esc(dr.nameZh)}</b>${st?`<span class="tag ${st[0]}">${st[1]}</span>`:''}<small>${sub}</small></span><span class="num">${Math.round((j.state==='fix'?j.p:d.conf)*100)}%</span></button>`}).join('');
-  const seen=new Set(dets.map(d=>judge(d).id));const miss=[...rx.keys()].filter(id=>!seen.has(id));
+  const seen=new Set(dets.map(judge).filter(j=>j.state!=='low').map(j=>j.id));const miss=[...rx.keys()].filter(id=>!seen.has(id));
   $('missing').textContent=miss.length?'藥單上有、照片裡沒找到：'+miss.map(id=>D[id].nameZh).join('、'):'';
 }
 function renderCheck(){
   const C=$('check');
   if(!rx.size||!img){C.innerHTML='';return}
-  const cnt={};dets.forEach(d=>{const id=judge(d).id;cnt[id]=(cnt[id]||0)+1});
+  const cnt={};let unsure=0;dets.forEach(d=>{const j=judge(d);if(j.state==='low'){unsure++;return}cnt[j.id]=(cnt[j.id]||0)+1});
   let exp=0,bad=0;
   const rows=[...rx].map(([id,n])=>{exp+=n;const f=cnt[id]||0,diff=f-n;if(diff)bad++;
     return `<tr><td>${esc(D[id].nameZh)}</td><td class="n">${n}</td><td class="n">${f}</td><td class="${diff?'bad':'ok'}">${diff===0?'✓ 相符':diff<0?`少 ${-diff} 顆`:`多 ${diff} 顆`}</td></tr>`}).join('');
   const out=Object.entries(cnt).filter(([id])=>!rx.has(id));
   const outRows=out.map(([id,f])=>{bad++;return `<tr><td>${esc(D[id].nameZh)}</td><td class="n">0</td><td class="n">${f}</td><td class="bad">✗ 藥單上沒有</td></tr>`}).join('');
-  const tot=dets.length;
-  C.innerHTML=`<div class="check"><table><thead><tr><th>顆數核對</th><th class="n">應有</th><th class="n">找到</th><th>結果</th></tr></thead><tbody>${rows}${outRows}</tbody></table>
+  const tot=dets.length-unsure;
+  const unsureRow=unsure?`<tr><td>不確定</td><td class="n">－</td><td class="n">${unsure}</td><td class="bad">信心偏低，沒算進顆數，請人工確認</td></tr>`:'';
+  if(unsure)bad++;
+  C.innerHTML=`<div class="check"><table><thead><tr><th>顆數核對</th><th class="n">應有</th><th class="n">找到</th><th>結果</th></tr></thead><tbody>${rows}${outRows}${unsureRow}</tbody></table>
   <div class="tot ${bad?'bad':'ok'}">${bad?`⚠ 有 ${bad} 項不一致：應有 ${exp} 顆，找到 ${tot} 顆。請逐顆確認，並對照藥袋或詢問藥師。`:`✓ 全部相符：應有 ${exp} 顆，找到 ${tot} 顆。`}</div></div>`;
 }
 function renderRx(){
