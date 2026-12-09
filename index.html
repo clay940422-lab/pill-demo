@@ -3,163 +3,234 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>藥丸辨識網頁版</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@700&display=swap">
+<title>AI 藥物辨識・網頁展示版</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
 <style>
-/* VOICE: clinical, calm, trustworthy — a pharmacist's counter tool, not a toy.
-   IDEA: a dispensing tray under a lamp: the photo is the tray, each pill gets a labelled tag.
-   PICTURE: the user's photo with drawn tags, large, then a list of pill cards.
-   COLOUR and TYPE: deep ink blue + paper; green/blue/red only for 藥單核對 states; Noto Serif TC titles, Noto Sans TC text.
-   LAYOUT: one calm column on phones; on wide screens photo left, results right. */
-:root{color-scheme:light dark;--bg:light-dark(#F6F8FB,#0F1726);--card:light-dark(#FFFFFF,#18233A);--ink:light-dark(#14213D,#E8EEF8);--muted:light-dark(#4A5568,#A9B6CC);--line:light-dark(#D5DEEA,#2A3754);--blue:light-dark(#2B5FA8,#7FA9EC);--green:light-dark(#1F7A4D,#6FCF9A);--red:light-dark(#B3261E,#F28B82);--amber:light-dark(#8A5A00,#F2C46B);--tint:light-dark(#E6EDF6,#1E2B45)}
+/* 2026-12 改版：商業級介面（和樹莓派 v0.7.0、App V2.40 同一套風格）
+   青綠主色；狀態色：綠＝符合、橘＝請確認、黃褐＝不確定、紅＝藥單沒有。 */
+:root{color-scheme:light dark;
+--bg:light-dark(#F6F8F9,#0E1B1F);--card:light-dark(#FFFFFF,#16252B);--ink:light-dark(#0F2A2E,#E6EEF0);--ink2:light-dark(#3E5458,#B4C4CA);
+--mut:light-dark(#6B7F84,#93A6AE);--line:light-dark(#E2E9EB,#26383F);--chip:light-dark(#EEF2F3,#20313A);
+--br:light-dark(#0E7C7B,#2BB3A8);--br6:light-dark(#0B6968,#7FD8CF);--br50:light-dark(#E7F4F2,#183B3B);--br100:light-dark(#CDEAE6,#1F4A47);
+--ok:light-dark(#1E8E3E,#66C97A);--warn:light-dark(#B45309,#FFB547);--bad:light-dark(#D93025,#FF7A7A);--unsure:light-dark(#7A6A12,#D8C46A);
+--okbg:light-dark(#E6F4EA,#1C3A24);--warnbg:light-dark(#FEF3E2,#3A2E17);--badbg:light-dark(#FCE8E6,#3D2224);--unsbg:light-dark(#F4F0D9,#36321C);
+--note:light-dark(#8A5A00,#F3D7A6);--notebg:light-dark(#FFF8E6,#2E2614);--noteline:light-dark(#F7E3B0,#5A4720);
+--sh:0 1px 2px rgba(15,42,46,.06),0 4px 14px rgba(15,42,46,.07)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'Noto Sans TC',system-ui,sans-serif;overflow-x:clip}
-h1,h2{font-family:'Noto Serif TC',Georgia,serif;line-height:1.15;margin:0;text-wrap:balance}
-button,select,input{font:inherit}
-.wrap{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,32px) max(4vw,16px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Noto Sans TC',system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,select,input{font:inherit;color:inherit}
+svg.ic{width:1.15em;height:1.15em;flex:none;vertical-align:-.2em}
+.wrap{max-width:1320px;margin:0 auto;padding:0 max(3vw,16px)}
+:root.big body{zoom:1.25}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
-</head>
-<body>
-<style>
-header{background:#14213D;color:#F6F8FB}
-header .wrap{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:flex-end;justify-content:space-between}
-header h1{font-size:clamp(26px,4vw,40px)}
-header p{margin:4px 0 0;color:#B9C7DE;font-size:15px}
-header .hr{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
-.bigbtn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid #8FB4E8;background:transparent;color:#F6F8FB;font:inherit;font-weight:700;cursor:pointer}
-.bigbtn[aria-pressed=true]{background:#F6F8FB;color:#14213D}
-:root.big body{zoom:1.3}
-.safe{background:#FFF4E5;color:#5A3A12;border-left:6px solid #B35C0C;padding:10px 14px;border-radius:8px;font-size:15px;margin-top:16px}
-</style>
-<header><div class="wrap">
-<div><h1>藥丸辨識 網頁展示版</h1><p>拍下藥丸，AI 在你的手機瀏覽器裡辨識，照片不會上傳</p></div>
-<div class="hr"><button class="bigbtn" id="bigBtn" aria-pressed="false">大字模式</button><p>WCE 2026 ID151 ｜ 龍華科技大學 電子工程系</p></div>
-</div></header>
+:focus-visible{outline:3px solid var(--br);outline-offset:2px}
 
-<style>
-.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:start}
-@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
-.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
-.controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.btn{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font-weight:500}
-.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
-.btn:focus-visible,.chip:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+/* 頂部列 */
+.nav{background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.nav .wrap{display:flex;align-items:center;gap:18px;min-height:64px;flex-wrap:wrap;padding-top:6px;padding-bottom:6px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:900;font-size:19px;white-space:nowrap}
+.logo i{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#17938F,#0B6968);color:#fff;display:grid;place-items:center}
+.logo em{font-style:normal;font-size:11px;font-weight:700;color:var(--br);background:var(--br50);padding:2px 7px;border-radius:6px}
+.steps{display:flex;align-items:center;gap:8px;margin-left:8px}
+.st{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:var(--mut);white-space:nowrap}
+.st b{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:12px}
+.st.cur{color:var(--br)}.st.cur b{background:var(--br);border-color:var(--br);color:#fff}
+.st.done{color:var(--ink2)}.st.done b{background:var(--br50);border-color:var(--br);color:var(--br)}
+.steps .ln{width:24px;height:2px;background:var(--line);border-radius:2px}
+.navr{margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.priv{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ok);font-weight:700;background:var(--okbg);padding:6px 12px;border-radius:99px}
+.bigbtn{min-height:38px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:700;cursor:pointer;font-size:14px}
+.bigbtn[aria-pressed=true]{background:var(--br);border-color:var(--br);color:#fff}
+@media(max-width:760px){.steps{display:none}.priv span{display:none}}
+
+/* 版面 */
+main.wrap{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:24px;padding-top:24px;padding-bottom:24px;align-items:start}
+@media(max-width:900px){main.wrap{grid-template-columns:minmax(0,1fr);gap:16px;padding-top:16px}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh);padding:16px}
+.ch{display:flex;align-items:center;gap:10px;margin-bottom:12px}.ch>div{flex:1;display:flex;flex-direction:column}
+.ch b{font-size:16px}.ch small{font-size:12.5px;color:var(--mut)}
+.ci{width:36px;height:36px;border-radius:10px;background:var(--br50);color:var(--br);display:grid;place-items:center;flex:none}
+.side{display:flex;flex-direction:column;gap:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:700;cursor:pointer;font-size:15.5px;white-space:nowrap}
+.btn:hover{border-color:var(--br100)}
+.btn.primary{background:linear-gradient(180deg,#13908E,#0E7C7B);border-color:transparent;color:#fff;box-shadow:0 2px 6px rgba(14,124,123,.3)}
+.btn.primary:hover{filter:brightness(1.05)}
+.btn.sm{min-height:34px;padding:0 12px;font-size:13.5px;border-radius:9px;color:var(--br)}
 .btn[disabled]{opacity:.5;cursor:default}
-label.file{position:relative;overflow:hidden}
-label.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
-select{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;font-size:16px}
-.status{font-size:14px;color:var(--muted);margin:10px 0 0;min-height:1.6em}
-.bar{height:6px;background:var(--tint);border-radius:99px;overflow:hidden;margin-top:6px;display:none}
-.bar i{display:block;height:100%;width:0;background:var(--blue)}
-.stage{position:relative;margin-top:14px;border-radius:12px;overflow:hidden;background:var(--tint);min-height:280px;display:grid;place-items:center}
-.stage canvas{display:block;width:100%;height:auto}
-.empty{color:var(--muted);text-align:center;padding:40px 16px;font-size:15px}
-</style>
-<main class="wrap">
-<div class="grid">
-<section class="panel">
-<div class="controls">
-<label class="btn primary file">📷 拍照／選照片<input id="file" type="file" accept="image/*"></label>
-<button class="btn" id="s1">範例照 1</button>
-<button class="btn" id="s2">範例照 2</button>
-<select id="model" aria-label="辨識模型">
-<option value="small">快速：小模型（約 29 MB）</option>
-<option value="v3">精準：大模型 v3（約 101 MB，較慢）</option>
-</select>
-</div>
-<p class="status" id="status">選一張照片開始。第一次會下載模型，之後同一頁不用再下載。</p>
-<div class="bar" id="bar"><i id="barI"></i></div>
-<div class="stage" id="stage"><div class="empty" id="empty">藥丸放在素色背景上、彼此分開，<br>手機離藥丸約 15 公分拍攝，辨識效果最好。</div><canvas id="cv" hidden></canvas></div>
-<p class="safe"><b>僅供參考，不可作為用藥依據。</b>辨識結果只是 AI 候選，請以藥袋標示為準，不確定請詢問醫師或藥師。</p>
-</section>
+label.file{position:relative;overflow:hidden}label.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
 
-<style>
-.rx h2,.res h2{font-size:22px;margin-bottom:6px}
-.rx p.hint{margin:0 0 10px;color:var(--muted);font-size:14px}
-.chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
-.chip[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
-.res{margin-top:18px}
-.sum{font-size:15px;color:var(--muted);margin:0 0 10px}
-.list{display:flex;flex-direction:column;gap:10px}
-.pill{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;text-align:left;color:var(--ink);width:100%}
-.pill img{width:56px;height:56px;object-fit:cover;border-radius:8px}
-.pill b{font-size:17px}
-.pill small{display:block;color:var(--muted);font-size:13px;line-height:1.4}
-.num{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700}
-.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;margin-left:6px;vertical-align:2px;white-space:nowrap}
-.t-on{background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green)}
-.t-fix{background:color-mix(in srgb,var(--blue) 18%,transparent);color:var(--blue)}
-.t-no{background:color-mix(in srgb,var(--red) 16%,transparent);color:var(--red)}
-.t-low{background:color-mix(in srgb,var(--amber) 18%,transparent);color:var(--amber)}
-.preset{min-height:40px;padding:0 14px;border-radius:12px;border:1px dashed var(--blue);background:transparent;color:var(--blue);cursor:pointer;font-weight:500}
+/* 左：上傳／照片 */
+.hero h1{font-size:clamp(28px,3.6vw,40px);font-weight:900;line-height:1.25;margin:0 0 10px;letter-spacing:.5px}
+.hero>p{font-size:16px;color:var(--ink2);margin:0 0 18px;max-width:600px}
+.drop{border:2px dashed light-dark(#A9CFCB,#2D5A57);border-radius:20px;background:linear-gradient(180deg,var(--card),light-dark(#F3FAF9,#122427));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:56px 16px;text-align:center;transition:border-color .15s,background .15s}
+.drop.over{border-color:var(--br);background:var(--br50)}
+.dic{width:68px;height:68px;border-radius:20px;background:var(--br50);color:var(--br);display:grid;place-items:center;margin-bottom:6px}
+.dic svg{width:32px;height:32px}
+.drop b{font-size:19px}.drop small{color:var(--mut);font-size:13.5px}.dact{display:flex;gap:10px;margin:6px 0;flex-wrap:wrap;justify-content:center}
+.samples{display:flex;align-items:center;gap:12px;margin-top:16px;font-size:14px;color:var(--ink2);font-weight:700;flex-wrap:wrap}
+.smp{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:5px 12px 5px 5px;cursor:pointer;font-weight:700}
+.smp:hover{border-color:var(--br)}
+.smp img{width:56px;height:40px;object-fit:cover;border-radius:8px}.smp small{font-size:13px}
+.tool{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}.tool .meta{font-size:13px;color:var(--mut);margin-right:auto}
+.stage{position:relative;border-radius:16px;overflow:hidden;background:#0c1214;box-shadow:var(--sh)}
+.stage canvas{display:block;width:100%;height:auto;cursor:pointer}
+.hint{font-size:13px;color:var(--mut);text-align:center;margin:8px 0 0}
+.ovl{position:absolute;inset:0;background:rgba(5,12,14,.55);display:none;align-items:center;justify-content:center;padding:16px}
+.ovl.on{display:flex}
+.ovc{width:min(360px,100%);background:var(--card);border-radius:20px;padding:22px 24px;box-shadow:0 20px 50px rgba(0,0,0,.35);text-align:center}
+.spin{width:44px;height:44px;margin:0 auto 10px;border-radius:50%;border:4px solid var(--br100);border-top-color:var(--br);animation:sp 0.9s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.ovc h2{font-size:20px;margin:0}.ovc p{font-size:13.5px;color:var(--mut);margin:4px 0 12px}
+.bar{height:6px;background:var(--chip);border-radius:99px;overflow:hidden;margin:0 0 12px;display:none}.bar i{display:block;height:100%;width:0;background:var(--br)}
+.ps{display:flex;align-items:center;gap:10px;font-size:14.5px;font-weight:700;color:var(--mut);text-align:left;margin:7px 0}
+.ps i{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center}
+.ps.done{color:var(--ok)}.ps.done i{border-color:var(--ok);background:var(--ok);color:#fff}
+.ps.cur{color:var(--ink)}.ps.cur i{border-color:var(--br);background:radial-gradient(var(--br) 38%,transparent 42%)}
+.ps i svg{width:12px;height:12px}
+.note.err{display:none;margin-top:10px}.note.err.on{display:flex}
+
+/* 右：結果 */
+.sumbar{display:flex;align-items:center;gap:12px;border-radius:14px;padding:12px 14px;margin-bottom:10px;background:color-mix(in srgb,var(--c) 10%,var(--card));border:1px solid color-mix(in srgb,var(--c) 35%,transparent)}
+.sic{width:40px;height:40px;border-radius:11px;background:color-mix(in srgb,var(--c) 18%,var(--card));color:var(--c);display:grid;place-items:center;flex:none}
+.sumbar>div:last-child{display:flex;flex-direction:column}.sumbar b{font-size:17px}.sumbar small{font-size:13px;color:var(--ink2)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;margin:0 2px 8px;font-size:12.5px;font-weight:700;color:var(--ink2)}
+.legend span{display:flex;align-items:center;gap:5px}.legend span::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--c)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:4px 0 6px;overflow-x:auto}
+.tabs button{border:0;background:none;font-size:14.5px;font-weight:700;color:var(--mut);padding:9px 12px;border-bottom:2.5px solid transparent;margin-bottom:-1px;cursor:pointer;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--br);border-color:var(--br)}
+.list{display:flex;flex-direction:column}
+.li{display:flex;align-items:center;gap:10px;padding:9px 8px;border-radius:12px;border:0;background:none;text-align:left;width:100%;cursor:pointer}
+.li:hover{background:var(--chip)}
+.li.sel{background:color-mix(in srgb,var(--c) 9%,var(--card));box-shadow:inset 3px 0 0 var(--c)}
+.li .lt{flex:1;display:flex;flex-direction:column;min-width:0}.li b{font-size:15.5px}
+.li small{font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.num{width:28px;height:28px;border-radius:50%;background:var(--c);color:#fff;font-size:13px;font-weight:800;display:grid;place-items:center;flex:none;box-shadow:0 0 0 2px var(--card)}
+.cnt{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--c) 15%,var(--card));color:var(--c)}
+.cnt svg{width:16px;height:16px}
+.nums{font-size:12px;color:var(--mut);font-weight:700;white-space:nowrap}
+.conf{width:72px;display:flex;align-items:center;gap:6px;flex:none}.conf i{flex:1;height:6px;border-radius:3px;background:var(--chip);overflow:hidden;display:block}.conf i span{display:block;height:100%}
+.conf small{font-size:12px;font-weight:700;color:var(--ink2);width:32px;text-align:right}
+.tag{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:99px;font-size:12px;font-weight:800;white-space:nowrap;flex:none;color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--card))}
+.detail{margin:0 6px 8px 46px;padding:10px 12px;background:var(--chip);border-radius:10px;font-size:13px}
+.detail .h{font-size:12.5px;color:var(--mut);font-weight:700}
+.alt{display:flex;align-items:center;gap:8px;margin-top:6px}.alt span{width:68px;font-weight:700}.alt i{flex:1;height:5px;border-radius:3px;background:var(--line);display:block;overflow:hidden}.alt i span{display:block;height:100%;background:var(--mut);width:0}
+.alt small{width:34px;text-align:right;color:var(--mut)}
+.detail .btn{margin-top:10px;width:100%}
+.emptyl{display:flex;flex-direction:column;align-items:center;gap:6px;padding:22px 10px;color:var(--mut);text-align:center;font-size:14px}
+.emptyl svg{width:30px;height:30px;color:var(--ok)}
+.tip{display:flex;gap:12px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line)}.tip:last-child{border:0}
+.tip>i{width:36px;height:36px;border-radius:10px;background:var(--br50);color:var(--br);display:grid;place-items:center;flex:none}
+.tip div{display:flex;flex-direction:column}.tip b{font-size:15px}.tip small{font-size:12.5px;color:var(--mut)}
+.note{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--note);background:var(--notebg);border:1px solid var(--noteline);border-radius:12px;padding:10px 12px;line-height:1.5;margin-top:12px}
+.seg{display:flex;background:var(--chip);border-radius:12px;padding:3px}
+.seg button{flex:1;border:0;background:none;border-radius:9px;padding:8px 0;display:flex;flex-direction:column;align-items:center;cursor:pointer;color:var(--mut)}
+.seg button b{font-size:15px}.seg button small{font-size:11.5px;font-weight:700}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--br);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.seg button[disabled]{cursor:default}
+.mstate{font-size:12.5px;color:var(--mut);margin-top:8px;display:flex;align-items:center;gap:5px}
+.mstate.ok{color:var(--ok);font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{min-height:38px;padding:0 13px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:700;font-size:14.5px}
+.chip[aria-pressed=true]{background:var(--br50);border-color:var(--br);color:var(--br6)}
+.presets{font-size:13px;color:var(--mut);margin-top:12px;display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center}
+.preset{border:0;background:none;color:var(--br);font-weight:700;cursor:pointer;padding:4px 0;font-size:13.5px}
+.preset.clr{color:var(--mut)}
 #counts{margin-top:12px;display:flex;flex-direction:column;gap:6px}
-.crow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:6px 10px;border:1px solid var(--line);border-radius:10px}
+.crow{display:flex;align-items:center;gap:10px;padding:5px 6px 5px 12px;border:1px solid var(--line);border-radius:12px}
+.crow span{flex:1;font-weight:700}
 .step{display:flex;align-items:center;gap:6px}
-.step button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;cursor:pointer}
-.step b{min-width:2.5em;text-align:center;font-variant-numeric:tabular-nums}
-.check{margin:4px 0 12px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.check table{width:100%;border-collapse:collapse;font-size:15px}
-.check th,.check td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
-.check th{background:var(--tint);font-weight:700}
-.check td.n{text-align:right;font-variant-numeric:tabular-nums}
-.check tr:last-child td{border-bottom:0}
-.check .tot{padding:10px;font-weight:700}
-.ok{color:var(--green);font-weight:700}.bad{color:var(--red);font-weight:700}
-.missing{margin-top:10px;font-size:14px;color:var(--red)}
-</style>
-<section>
-<div class="panel rx">
-<h2>藥單核對（選用）</h2>
-<p class="hint">點選藥單上有的藥。AI 第一名不在藥單上、但也可能是藥單上的藥（15% 以上）時，會依藥單改判並提醒你確認。</p>
-<p class="hint" style="margin-top:4px"><b>一鍵套用藥單範例：</b></p>
-<div class="chips" id="presets"></div>
-<p class="hint" style="margin:14px 0 8px"><b>或自己點選藥單上的藥：</b></p>
-<div class="chips" id="chips"></div>
-<div id="counts"></div>
-<p class="hint" id="rxNote" style="margin:10px 0 0"></p>
-</div>
-<div class="panel res">
-<h2>辨識結果</h2>
-<p class="sum" id="sum">還沒有結果。</p>
-<div id="check"></div>
-<div class="list" id="list"></div>
-<div class="missing" id="missing"></div>
-</div>
-</section>
-</div>
-</main>
+.step button{width:38px;height:38px;border-radius:10px;border:0;background:var(--chip);font-size:20px;cursor:pointer;font-weight:700}
+.step b{min-width:3em;text-align:center;font-variant-numeric:tabular-nums}
+.rxnote{font-size:13px;color:var(--note);margin:10px 0 0}
 
-<style>
-.dlg{position:fixed;inset:0;background:rgba(10,16,30,.55);display:none;align-items:flex-end;justify-content:center;z-index:10;padding:0}
+/* 藥品資訊視窗 */
+.dlg{position:fixed;inset:0;background:rgba(10,16,20,.55);display:none;align-items:flex-end;justify-content:center;z-index:10}
 .dlg.open{display:flex}
-.sheet{background:var(--card);color:var(--ink);width:min(720px,100%);max-height:90vh;overflow:auto;border-radius:18px 18px 0 0;padding:20px}
-@media(min-width:720px){.dlg{align-items:center}.sheet{border-radius:18px}}
-.sheet header{all:unset;display:flex;gap:14px;align-items:center}
-.sheet header img{width:84px;height:84px;object-fit:cover;border-radius:12px}
-.sheet h2{font-size:26px}
-.sheet .en{color:var(--muted);font-size:14px}
+.sheet{background:var(--card);width:min(720px,100%);max-height:90vh;overflow:auto;border-radius:22px 22px 0 0;padding:22px}
+@media(min-width:720px){.dlg{align-items:center}.sheet{border-radius:22px}}
+.sheet header{display:flex;gap:14px;align-items:center}
+.sheet header img{width:84px;height:84px;object-fit:cover;border-radius:14px}
+.sheet h2{font-size:26px;margin:0;font-weight:900}.sheet .en{color:var(--mut);font-size:13.5px}
 dl{display:grid;grid-template-columns:7em minmax(0,1fr);gap:6px 12px;margin:16px 0;font-size:15px}
-dt{color:var(--muted)}dd{margin:0}
-.care{border-radius:12px;padding:14px;margin-top:8px}
-.care h3{margin:0 0 6px;font-size:17px}
-.care p{margin:0 0 8px;font-size:15px}
+dt{color:var(--mut)}dd{margin:0}
+.care{border-radius:14px;padding:14px;margin-top:8px}
+.care h3{margin:0 0 6px;font-size:17px}.care p{margin:0 0 8px;font-size:15px}
 .c-long_term{background:light-dark(#FDE7E7,#3A1D22);color:light-dark(#7A1A1A,#F6C9C9)}
 .c-as_directed{background:light-dark(#E3EEFB,#1C2E4D);color:light-dark(#123E73,#C8DCF7)}
 .c-symptom{background:light-dark(#E5F4E8,#18352A);color:light-dark(#1B5E20,#C6EBD0)}
 .q{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
-.q button{min-height:44px;border-radius:10px;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer}
+.q button{min-height:44px;border-radius:10px;border:1px solid currentColor;background:transparent;cursor:pointer}
 .q button[aria-pressed=true]{font-weight:700;background:rgba(255,255,255,.35)}
 .reply{font-weight:700}
-.close{float:right;min-height:44px;min-width:44px;border:0;background:transparent;color:var(--ink);font-size:26px;cursor:pointer}
-footer{color:var(--muted);font-size:13px}
+.close{float:right;min-height:44px;min-width:44px;border:0;background:var(--chip);border-radius:12px;font-size:22px;cursor:pointer}
+footer{color:var(--mut);font-size:13px;padding-bottom:28px}
+footer p{margin:4px 0}
 </style>
+</head>
+<body>
+<nav class="nav"><div class="wrap">
+ <div class="logo"><i data-ic="pill"></i>AI 藥物辨識<em>展示版</em></div>
+ <div class="steps" id="steps"><div class="st cur"><b>1</b>選照片</div><span class="ln"></span><div class="st"><b>2</b>辨識</div><span class="ln"></span><div class="st"><b>3</b>結果</div></div>
+ <div class="navr"><div class="priv"><i data-ic="shield"></i><span>照片只在你的瀏覽器處理，不會上傳</span></div><button class="bigbtn" id="bigBtn" aria-pressed="false">大字模式</button></div>
+</div></nav>
+
+<main class="wrap">
+<section>
+ <div id="upload" class="hero">
+  <h1>拍一張照，<br>認出藥袋裡的每一顆藥</h1>
+  <p>把藥丸平放在深色背景上拍照，AI 會框出每一顆藥並列出可能的藥名；輸入藥單還能自動核對顆數。</p>
+  <div class="drop" id="drop">
+   <div class="dic"><i data-ic="upload"></i></div>
+   <b>拖曳照片到這裡</b><small>或</small>
+   <div class="dact"><label class="btn primary file"><i data-ic="image"></i>選擇照片<input id="file" type="file" accept="image/*"></label><label class="btn file"><i data-ic="camera"></i>開啟相機<input id="cam" type="file" accept="image/*" capture="environment"></label></div>
+   <small>支援 JPG／PNG・建議深色背景、藥丸不要重疊、手機離藥丸約 15 公分</small>
+  </div>
+  <div class="samples"><span>沒有藥丸？試試範例照：</span>
+   <button class="smp" id="s1"><img src="samples/sample1.jpg" alt=""><small>範例照 1</small></button>
+   <button class="smp" id="s2"><img src="samples/sample2.jpg" alt=""><small>範例照 2</small></button></div>
+ </div>
+ <div id="photo" hidden>
+  <div class="tool"><button class="btn sm" id="again"><i data-ic="back"></i>換一張照片</button><span class="meta" id="status"></span><button class="btn sm" id="dl" disabled><i data-ic="download"></i>下載結果圖</button></div>
+  <div class="stage" id="stage"><canvas id="cv"></canvas>
+   <div class="ovl" id="ovl"><div class="ovc"><div class="spin"></div><h2>正在辨識…</h2><p id="ovlText">準備中</p>
+    <div class="bar" id="bar"><i id="barI"></i></div>
+    <div class="ps" id="p0"><i></i>載入辨識模型</div><div class="ps" id="p1"><i></i>找出每一顆藥丸</div><div class="ps" id="p2"><i></i>核對藥單</div></div></div>
+  </div>
+  <p class="hint" id="hint">點照片上的編號，可以看那一顆的詳細資訊</p>
+  <div class="note err" id="err"></div>
+ </div>
+</section>
+
+<aside class="side">
+ <div class="card" id="resCard" hidden>
+  <div class="sumbar" id="sumbar"><div class="sic" id="sic"></div><div><b id="sumT"></b><small id="sumS"></small></div></div>
+  <div class="legend" id="legend"></div>
+  <div class="tabs" id="tabs" role="tablist"></div>
+  <div class="list" id="list"></div>
+  <div class="note"><i data-ic="info"></i><span>AI 結果僅供參考，不可作為用藥依據。請以藥袋標示與藥師說明為準。</span></div>
+ </div>
+ <div class="card" id="rxCard">
+  <div class="ch"><span class="ci"><i data-ic="list"></i></span><div><b>藥單核對（選用）</b><small>點藥單上有的藥，再填每包應有顆數</small></div></div>
+  <div class="chips" id="chips"></div>
+  <div id="counts"></div>
+  <div class="presets" id="presets"><span>快速帶入：</span></div>
+  <p class="rxnote" id="rxNote"></p>
+ </div>
+ <div class="card" id="modeCard">
+  <div class="ch"><span class="ci"><i data-ic="cpu"></i></span><div><b>辨識模式</b><small>第一次使用需要下載模型，之後同一頁不用再下載</small></div></div>
+  <div class="seg" id="model"><button data-k="small" aria-pressed="true"><b>快速</b><small>約 29 MB</small></button><button data-k="v3" aria-pressed="false"><b>精準</b><small>約 101 MB・較慢</small></button></div>
+  <div class="mstate" id="mstate">尚未下載</div>
+ </div>
+ <div class="note" id="sideNote"><i data-ic="info"></i><span>AI 結果僅供參考，不可作為用藥依據。請以藥袋標示與藥師說明為準。</span></div>
+</aside>
+</main>
+
 <div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dName"><div class="sheet" id="sheet"></div></div>
 
 <footer class="wrap">
-<p>模型：YOLOv9（小模型 YOLOv9-S／大模型 v3 YOLOv9-C），在瀏覽器以 ONNX Runtime Web 執行。59 張獨立考題上，v3 正確率 80.1%、小模型 69.4%，只代表該批照片。藥品資料取自食藥署公開資料，用藥類型依公開衛教資料整理，未經藥師審閱。</p>
+<p>模型：YOLOv9（快速＝YOLOv9-S、精準＝v3 YOLOv9-C），在瀏覽器以 ONNX Runtime Web 執行。59 張獨立考題上，v3 正確率 80.1%、小模型 69.4%，只代表該批照片。</p>
+<p>藥品資料取自食藥署公開資料，用藥類型依公開衛教資料整理，未經藥師審閱。WCE 2026 ID151 ｜ 龍華科技大學 電子工程系</p>
 </footer>
 
 <script src="ort/ort.wasm.min.js"></script>
@@ -182,19 +253,42 @@ const PRESETS=[
 const CONF=0.25,IOU=0.45,MIN_ALT=0.15,LOW=0.5;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const sessions={};let cur=null,rx=new Map(),extra='',dets=[],img=null,busy=false;
+const sessions={};let cur=null,rx=new Map(),extra='',dets=[],img=null,busy=false,modelKey='small',sel=-1,tab=null,lastMs=0;
+const IC={
+ pill:'<path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/>',
+ shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/>',
+ upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/>',
+ image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
+ camera:'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+ back:'<path d="m12 19-7-7 7-7M19 12H5"/>',
+ download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/>',
+ info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+ list:'<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/>',
+ cpu:'<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/>',
+ check:'<path d="M20 6 9 17l-5-5"/>',
+ alert:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>',
+ layers:'<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+ focus:'<circle cx="12" cy="12" r="3"/><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>',
+ chev:'<path d="m9 18 6-6-6-6"/>'};
+const ic=n=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[n]}</svg>`;
+document.querySelectorAll('i[data-ic]').forEach(e=>e.innerHTML=ic(e.dataset.ic));
 
 ort.env.wasm.wasmPaths=new URL('ort/',document.baseURI).href;
 ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;
 
-function setStatus(t,p){$('status').textContent=t;const b=$('bar');if(p==null){b.style.display='none'}else{b.style.display='block';$('barI').style.width=Math.round(p*100)+'%'}}
+function setStatus(t,p){$('ovlText').textContent=t;const b=$('bar');if(p==null){b.style.display='none'}else{b.style.display='block';$('barI').style.width=Math.round(p*100)+'%'}}
+function setMeta(t){$('status').textContent=t}
+function setStep(n){document.querySelectorAll('#steps .st').forEach((e,i)=>{e.classList.toggle('done',i<n);e.classList.toggle('cur',i===n)})}
+function setLoad(n){['p0','p1','p2'].forEach((id,i)=>{const e=$(id);e.classList.toggle('done',i<n);e.classList.toggle('cur',i===n);e.querySelector('i').innerHTML=i<n?ic('check'):''});
+ $('p2').lastChild.textContent=rx.size?'核對藥單':'核對藥單（沒有藥單，略過）'}
 
 async function fetchBytes(m){
   const out=new Uint8Array(m.size);let off=0;
   for(let i=0;i<m.n;i++){
     const r=await fetch(m.base+i+'.bin');if(!r.ok)throw new Error('下載失敗（'+r.status+'）');
     const rd=r.body.getReader();
-    for(;;){const {done,value}=await rd.read();if(done)break;out.set(value,off);off+=value.length;setStatus(`下載模型中… ${(off/1048576).toFixed(1)} / ${(m.size/1048576).toFixed(0)} MB`,off/m.size)}
+    for(;;){const {done,value}=await rd.read();if(done)break;out.set(value,off);off+=value.length;setStatus(`第一次使用，下載模型中… ${(off/1048576).toFixed(1)} / ${(m.size/1048576).toFixed(0)} MB`,off/m.size)}
   }
   if(off!==m.size)throw new Error('模型檔不完整');
   return out;
@@ -202,11 +296,11 @@ async function fetchBytes(m){
 async function getSession(k){
   if(sessions[k])return sessions[k];
   const bytes=await fetchBytes(MODELS[k]);
-  setStatus('載入模型中…（大模型可能要 10 秒以上）',null);
+  setStatus('載入模型中…（精準模式可能要 10 秒以上）',null);
   sessions[k]=await ort.InferenceSession.create(bytes,{executionProviders:['wasm'],graphOptimizationLevel:'all'});
+  renderModel();
   return sessions[k];
 }
-
 function letterbox(im){
   const c=document.createElement('canvas');c.width=c.height=640;const g=c.getContext('2d',{willReadFrequently:true});
   g.fillStyle='rgb(114,114,114)';g.fillRect(0,0,640,640);
@@ -228,7 +322,6 @@ function decode(out,s,px,py){
   return keep;
 }
 function iou(a,b){const w=Math.max(0,Math.min(a.x2,b.x2)-Math.max(a.x1,b.x1)),h=Math.max(0,Math.min(a.y2,b.y2)-Math.max(a.y1,b.y1)),i=w*h;return i/((a.x2-a.x1)*(a.y2-a.y1)+(b.x2-b.x1)*(b.y2-b.y1)-i)}
-
 function judge(d){
   const top=ORDER[d.cls];
   if(d.conf<LOW)return {id:top,state:'low',orig:null};  // 信心偏低：一律不確定、不算進顆數（和 App／樹莓派相同）
@@ -238,68 +331,116 @@ function judge(d){
   if(bi>=0&&bp>=MIN_ALT)return {id:ORDER[bi],state:'fix',orig:top,p:bp};
   return {id:top,state:'no',orig:null};
 }
-const STATE={on:['t-on','✓ 藥單上的藥','#1F7A4D'],fix:['t-fix','依藥單改判，請確認','#2B5FA8'],no:['t-no','✗ 藥單上沒有','#B3261E'],low:['t-low','不確定（沒算進顆數，請人工確認）','#8A5A00']};
+const COL={on:'#1E8E3E',fix:'#D97706',no:'#D93025',low:'#8A7414'};
+const NAME={on:'符合',fix:'請確認',low:'不確定',no:'藥單沒有'};
+const stateCol=j=>j.state?COL[j.state]:COLORS[ORDER.indexOf(j.id)];
+const pct=x=>Math.round(x*100)+'%';
 
-function draw(){
-  const cv=$('cv');if(!img)return;cv.hidden=false;$('empty').hidden=true;
-  const W=img.naturalWidth,H=img.naturalHeight,sc=Math.min(1,1400/Math.max(W,H));cv.width=Math.round(W*sc);cv.height=Math.round(H*sc);
+// 照片：細框＋左上角編號圓點；labels=true 時另外寫藥名（下載的結果圖用）
+function paint(cv,labels){
+  const W=img.naturalWidth,H=img.naturalHeight,sc=Math.min(1,1600/Math.max(W,H));cv.width=Math.round(W*sc);cv.height=Math.round(H*sc);
   const g=cv.getContext('2d');g.drawImage(img,0,0,cv.width,cv.height);
-  const lw=Math.max(3,cv.width/300),fs=Math.max(16,Math.round(cv.width/38));g.font=`700 ${fs}px 'Noto Sans TC',sans-serif`;
-  dets.forEach((d,n)=>{const j=judge(d),col=j.state&&STATE[j.state]?STATE[j.state][2]:COLORS[ORDER.indexOf(j.id)];
-    const x=d.x1*sc,y=d.y1*sc,w=(d.x2-d.x1)*sc,h=(d.y2-d.y1)*sc;g.lineWidth=lw;g.strokeStyle=col;g.strokeRect(x,y,w,h);
-    const t=`${n+1} ${D[j.id].nameZh}`,tw=g.measureText(t).width+12,ty=y>fs+8?y-fs-8:y+h;
-    g.fillStyle=col;g.fillRect(x,ty,tw,fs+8);g.fillStyle='#fff';g.fillText(t,x+6,ty+fs);});
+  const d=Math.max(22,Math.round(Math.min(cv.width,cv.height)/17)),lw=Math.max(2,cv.width/450);
+  dets.forEach((dt,n)=>{const j=judge(dt),col=stateCol(j),focus=n===sel,fade=sel>=0&&!focus;
+    const x=dt.x1*sc,y=dt.y1*sc,w=(dt.x2-dt.x1)*sc,h=(dt.y2-dt.y1)*sc;
+    g.globalAlpha=fade?.35:1;g.lineWidth=lw*(focus?2:1);g.strokeStyle=col;g.setLineDash(j.state==='low'||j.state==='fix'?[lw*4,lw*3]:[]);
+    g.beginPath();g.roundRect?g.roundRect(x,y,w,h,6):g.rect(x,y,w,h);g.stroke();g.setLineDash([]);
+    const cx=Math.min(Math.max(x,d/2+2),cv.width-d/2-2),cy=Math.min(Math.max(y,d/2+2),cv.height-d/2-2),r=(focus?d*1.25:d)/2;
+    if(focus){g.fillStyle='rgba(255,255,255,.45)';g.beginPath();g.arc(cx,cy,r+7,0,7);g.fill()}
+    g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.arc(cx,cy+2,r,0,7);g.fill();
+    g.fillStyle=col;g.beginPath();g.arc(cx,cy,r,0,7);g.fill();g.lineWidth=Math.max(2,r/5);g.strokeStyle='#fff';g.stroke();
+    g.fillStyle='#fff';g.font=`800 ${Math.round(r*(n>8?0.95:1.1))}px 'Noto Sans TC',sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(String(n+1),cx,cy+1);
+    if(labels){const t=D[j.id].nameZh+(j.state?'・'+NAME[j.state]:''),fs=Math.round(d*0.62);g.font=`700 ${fs}px 'Noto Sans TC',sans-serif`;
+      const tw=g.measureText(t).width+14,tx=Math.min(cx+r+4,cv.width-tw-2),ty=cy-fs/2-5;g.fillStyle=col;g.fillRect(tx,ty,tw,fs+10);g.fillStyle='#fff';g.textAlign='left';g.fillText(t,tx+7,cy+1)}
+    g.globalAlpha=1;g.textAlign='left';g.textBaseline='alphabetic'});
+  return sc;
+}
+function draw(){if(img)paint($('cv'),false)}
+$('cv').addEventListener('click',e=>{if(!dets.length)return;const cv=$('cv'),r=cv.getBoundingClientRect(),k=cv.width/r.width,sc=cv.width/img.naturalWidth;
+  const x=(e.clientX-r.left)*k/sc,y=(e.clientY-r.top)*k/sc,d=Math.max(22,Math.min(cv.width,cv.height)/17)/sc;let best=-1,area=1e18;
+  dets.forEach((t,n)=>{const near=Math.hypot(x-t.x1,y-t.y1)<d*0.8,inside=x>=t.x1&&x<=t.x2&&y>=t.y1&&y<=t.y2,a=near?0:(t.x2-t.x1)*(t.y2-t.y1);if((near||inside)&&a<area){best=n;area=a}});
+  select(best,true)});
+function select(n,fromPhoto){sel=sel===n&&!fromPhoto?-1:n;
+  if(n>=0&&fromPhoto){const st=judge(dets[n]).state;const inAttn=st==='no'||st==='low'||st==='fix';if(tab!=='attn'||!inAttn)tab=inAttn?'attn':'all'}
+  draw();renderList();const el=document.querySelector('.li.sel');if(el&&fromPhoto)el.scrollIntoView({block:'nearest',behavior:'smooth'})}
+
+function counts(){const cnt={};let unsure=0;dets.forEach(d=>{const j=judge(d);if(j.state==='low'){unsure++;return}cnt[j.id]=(cnt[j.id]||0)+1});return {cnt,unsure}}
+function attnRows(){const o={no:0,low:1,fix:2};return dets.map((d,n)=>({d,n,j:judge(d)})).filter(r=>r.j.state in o).sort((a,b)=>o[a.j.state]-o[b.j.state]||a.n-b.n)}
+function rxRows(){const {cnt}=counts();const rows=[...rx].map(([id,n])=>({id,exp:n,f:cnt[id]||0}));
+  Object.entries(cnt).forEach(([id,f])=>{if(!rx.has(id))rows.push({id,exp:0,f})});return rows}
+function numsOf(id){return dets.map((d,n)=>[judge(d),n]).filter(([j])=>j.id===id&&j.state!=='low').map(([,n])=>'#'+(n+1)).join(' ')}
+function summary(){
+  if(!dets.length)return ['沒有找到藥丸',rx.size?`藥單應有 ${[...rx.values()].reduce((a,b)=>a+b,0)} 顆，請調整擺放後再拍一次`:'請調整擺放後再拍一次','var(--bad)','alert'];
+  const a=attnRows();
+  if(!rx.size){const low=a.length;return low?[`找到 ${dets.length} 顆，${low} 顆不確定`,'沒有輸入藥單，只列出 AI 候選','var(--unsure)','alert']:[`找到 ${dets.length} 顆藥丸`,'沒有輸入藥單，只列出 AI 候選；輸入藥單可以自動核對顆數','var(--br)','pill']}
+  const {cnt}=counts();let on=0,miss=0;dets.forEach(d=>{const s=judge(d).state;if(s==='on'||s==='fix')on++});
+  [...rx].forEach(([id,n])=>{miss+=Math.max(0,n-(cnt[id]||0))});
+  const allOk=rxRows().every(r=>r.exp===r.f);
+  const sub=`找到 ${dets.length} 顆・${on} 顆符合藥單`+(miss?`・還少 ${miss} 顆`:'');
+  if(allOk&&!a.length)return ['全部相符',sub,'var(--ok)','check'];
+  if(a.length){const bad=a.some(r=>r.j.state==='no')||miss>0;return [`有 ${a.length} 項需要確認`,sub,bad?'var(--bad)':'var(--warn)','alert']}
+  return ['數量不符',sub,'var(--bad)','alert'];
 }
 function render(){
-  draw();const L=$('list');
-  renderCheck();
-  if(!dets.length){L.innerHTML='';$('sum').textContent=img?'沒有找到藥丸。試試把藥丸分開、換素色背景，或改用大模型。':'還沒有結果。';$('missing').textContent='';return}
-  const cnt={};let unsure=0;dets.forEach(d=>{const j=judge(d);if(j.state==='low'){unsure++;return}cnt[j.id]=(cnt[j.id]||0)+1});
-  $('sum').textContent=`找到 ${dets.length} 顆：`+Object.entries(cnt).map(([id,n])=>`${D[id].nameZh} ${n}`).join('、')+(unsure?`；另有 ${unsure} 顆不確定，請人工確認`:'');
-  L.innerHTML=dets.map((d,n)=>{const j=judge(d),dr=D[j.id],st=j.state?STATE[j.state]:null;
-    const sub=j.state==='fix'?`AI 原本認為是 ${esc(D[j.orig].nameZh)}（${Math.round(d.conf*100)}%）；也可能是 ${esc(dr.nameZh)}（${Math.round(j.p*100)}%）`:`第二可能：${esc(second(d))}`;
-    return `<button class="pill" data-i="${n}"><img src="img/${esc(j.id)}.jpg" alt=""><span><b>${n+1}. ${esc(dr.nameZh)}</b>${st?`<span class="tag ${st[0]}">${st[1]}</span>`:''}<small>${sub}</small></span><span class="num">${Math.round((j.state==='fix'?j.p:d.conf)*100)}%</span></button>`}).join('');
-  const seen=new Set(dets.map(judge).filter(j=>j.state!=='low').map(j=>j.id));const miss=[...rx.keys()].filter(id=>!seen.has(id));
-  $('missing').textContent=miss.length?'藥單上有、照片裡沒找到：'+miss.map(id=>D[id].nameZh).join('、'):'';
+  draw();
+  const done=!!img&&!busy;
+  $('resCard').hidden=!done;$('sideNote').hidden=done;$('dl').disabled=!done||!dets.length;
+  if(!done)return;
+  const [t,s,c,i]=summary();$('sumbar').style.setProperty('--c',c);$('sic').innerHTML=ic(i);$('sumT').textContent=t;$('sumT').style.color=c==='var(--ok)'?c:'';$('sumS').textContent=s;
+  const cnt={};dets.forEach(d=>{const s=judge(d).state||'';cnt[s]=(cnt[s]||0)+1});
+  $('legend').innerHTML=[['on','符合','var(--ok)'],['fix','請確認','var(--warn)'],['low','不確定','var(--unsure)'],['no','藥單沒有','var(--bad)'],['','AI 候選','var(--br)']].filter(([k])=>cnt[k]).map(([k,n,c])=>`<span style="--c:${c}">${n} ${cnt[k]}</span>`).join('');
+  const tabs=[];if(dets.length){tabs.push(['attn',`需要確認 ${attnRows().length}`]);if(rx.size)tabs.push(['rx',`藥單核對 ${rxRows().length}`]);tabs.push(['all',`全部 ${dets.length}`])}
+  if(!tabs.some(x=>x[0]===tab))tab=dets.length?(attnRows().length?'attn':rx.size?'rx':'all'):null;
+  $('tabs').innerHTML=tabs.map(([k,n])=>`<button role="tab" data-t="${k}" aria-selected="${k===tab}">${n}</button>`).join('');
+  $('tabs').hidden=!tabs.length;$('legend').hidden=!dets.length;
+  renderList();
 }
-function renderCheck(){
-  const C=$('check');
-  if(!rx.size||!img){C.innerHTML='';return}
-  const cnt={};let unsure=0;dets.forEach(d=>{const j=judge(d);if(j.state==='low'){unsure++;return}cnt[j.id]=(cnt[j.id]||0)+1});
-  let exp=0,bad=0;
-  const rows=[...rx].map(([id,n])=>{exp+=n;const f=cnt[id]||0,diff=f-n;if(diff)bad++;
-    return `<tr><td>${esc(D[id].nameZh)}</td><td class="n">${n}</td><td class="n">${f}</td><td class="${diff?'bad':'ok'}">${diff===0?'✓ 相符':diff<0?`少 ${-diff} 顆`:`多 ${diff} 顆`}</td></tr>`}).join('');
-  const out=Object.entries(cnt).filter(([id])=>!rx.has(id));
-  const outRows=out.map(([id,f])=>{bad++;return `<tr><td>${esc(D[id].nameZh)}</td><td class="n">0</td><td class="n">${f}</td><td class="bad">✗ 藥單上沒有</td></tr>`}).join('');
-  const tot=dets.length-unsure;
-  const unsureRow=unsure?`<tr><td>不確定</td><td class="n">－</td><td class="n">${unsure}</td><td class="bad">信心偏低，沒算進顆數，請人工確認</td></tr>`:'';
-  if(unsure)bad++;
-  C.innerHTML=`<div class="check"><table><thead><tr><th>顆數核對</th><th class="n">應有</th><th class="n">找到</th><th>結果</th></tr></thead><tbody>${rows}${outRows}${unsureRow}</tbody></table>
-  <div class="tot ${bad?'bad':'ok'}">${bad?`⚠ 有 ${bad} 項不一致：應有 ${exp} 顆，找到 ${tot} 顆。請逐顆確認，並對照藥袋或詢問藥師。`:`✓ 全部相符：應有 ${exp} 顆，找到 ${tot} 顆。`}</div></div>`;
+const TIPS=[['layers','藥丸疊在一起或太靠近邊緣','把藥丸攤開，彼此留一點距離'],['sun','反光或光線太暗','避免燈光直射，換深色素面背景'],['focus','照片模糊','手機離藥丸約 15 公分，對焦清楚再拍']];
+function pillRow(d,n,j,title,sub,tagTxt){const col=stateCol(j),p=j.state==='fix'?j.p:d.conf;
+  let h=`<button class="li${n===sel?' sel':''}" data-i="${n}" style="--c:${col}"><span class="num">${n+1}</span><span class="lt"><b>${esc(title)}</b><small>${esc(sub)}</small></span><span class="conf"><i><span style="width:${Math.round(p*100)}%;background:${col}"></span></i><small>${pct(p)}</small></span>${tagTxt?`<span class="tag">${tagTxt}</span>`:''}</button>`;
+  if(n===sel){const alts=d.probs.map((q,k)=>[q,k]).filter(([q,k])=>ORDER[k]!==j.id&&q>=0.02).sort((a,b)=>b[0]-a[0]).slice(0,3);
+    h+=`<div class="detail"><div class="h">${alts.length?'其他可能':'其他可能：無（都低於 2%）'}</div>${alts.map(([q,k])=>`<div class="alt"><span>${esc(D[ORDER[k]].nameZh)}</span><i><span style="width:${Math.round(q*100)}%"></span></i><small>${pct(q)}</small></div>`).join('')}<button class="btn sm" data-info="${n}">藥品資訊與用藥提醒${ic('chev')}</button></div>`}
+  return h}
+function renderList(){
+  const L=$('list');
+  if(!dets.length){L.innerHTML=`<div class="h" style="font-size:13px;color:var(--mut);margin:4px 2px 6px">可能是下面的原因：</div>`+TIPS.map(([i,b,s])=>`<div class="tip"><i>${ic(i)}</i><div><b>${b}</b><small>${s}</small></div></div>`).join('')+`<button class="btn primary" id="again2" style="width:100%;margin-top:12px">${ic('camera')}換一張照片</button>`;$('again2').onclick=reset;return}
+  if(tab==='attn'){const a=attnRows();
+    L.innerHTML=a.length?a.map(({d,n,j})=>{const nm=D[j.id].nameZh;
+      return j.state==='no'?pillRow(d,n,j,nm,'藥單上沒有這種藥','藥單沒有'):j.state==='low'?pillRow(d,n,j,'不確定',`可能是 ${nm}・未算進顆數`,'不確定'):pillRow(d,n,j,nm,`AI 原本最像 ${D[j.orig].nameZh}，依藥單改判`,'請確認')}).join('')
+      :`<div class="emptyl">${ic('check')}<b>沒有需要確認的藥</b><span>${rx.size?'每一顆都在藥單上，而且信心夠高。':'每一顆的信心都夠高；輸入藥單還能核對顆數。'}</span></div>`}
+  else if(tab==='rx'){L.innerHTML=rxRows().map(r=>{const diff=r.f-r.exp,ok=diff===0&&r.exp>0,col=ok?'var(--ok)':'var(--bad)';
+      const tag=r.exp===0?'藥單沒有':diff===0?'相符':diff<0?`少 ${-diff} 顆`:`多 ${diff} 顆`;
+      return `<div class="li" style="--c:${col};cursor:default"><span class="cnt">${ic(ok?'check':'alert')}</span><span class="lt"><b>${esc(D[r.id].nameZh)}</b><small>應有 ${r.exp}・找到 ${r.f}</small></span><span class="nums">${numsOf(r.id)}</span><span class="tag">${tag}</span></div>`}).join('')+(counts().unsure?`<div class="li" style="--c:var(--unsure);cursor:default"><span class="cnt">${ic('alert')}</span><span class="lt"><b>不確定 ${counts().unsure} 顆</b><small>信心偏低，沒有算進上面的顆數，請人工確認</small></span></div>`:'')}
+  else L.innerHTML=dets.map((d,n)=>{const j=judge(d),nm=D[j.id].nameZh;
+      return pillRow(d,n,j,j.state==='low'?'不確定':nm,j.state==='fix'?`依藥單改判（AI 原本最像 ${D[j.orig].nameZh}）`:j.state==='low'?`可能是 ${nm}`:`第二可能：${second(d)}`,j.state?NAME[j.state]:'')}).join('');
 }
 function renderRx(){
   $('chips').querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed',rx.has(b.dataset.id)));
-  $('counts').innerHTML=rx.size?`<p class="hint" style="margin:0 0 4px"><b>每包應有顆數（照藥袋填）：</b></p>`+[...rx].map(([id,n])=>`<div class="crow"><span>${esc(D[id].nameZh)}</span><span class="step"><button data-id="${id}" data-d="-1" aria-label="${esc(D[id].nameZh)}減一">−</button><b>${n} 顆</b><button data-id="${id}" data-d="1" aria-label="${esc(D[id].nameZh)}加一">＋</button></span></div>`).join(''):'';
+  $('counts').innerHTML=[...rx].map(([id,n])=>`<div class="crow"><span>${esc(D[id].nameZh)}</span><span class="step"><button data-id="${id}" data-d="-1" aria-label="${esc(D[id].nameZh)}減一">−</button><b>${n} 顆</b><button data-id="${id}" data-d="1" aria-label="${esc(D[id].nameZh)}加一">＋</button></span></div>`).join('');
   $('rxNote').textContent=extra;
   render();
 }
+function renderModel(){$('model').querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.k===modelKey);b.disabled=busy});
+  const m=$('mstate');m.className='mstate'+(sessions[modelKey]?' ok':'');m.innerHTML=sessions[modelKey]?ic('check')+'模型已就緒':'尚未下載（選照片時自動下載）'}
 function second(d){let bi=-1,bp=0;d.probs.forEach((p,k)=>{if(k!==d.cls&&p>bp){bp=p;bi=k}});return bi<0||bp<0.05?'無':`${D[ORDER[bi]].nameZh} ${Math.round(bp*100)}%`}
+function reset(){img=null;dets=[];sel=-1;tab=null;$('photo').hidden=true;$('upload').hidden=false;$('err').classList.remove('on');setStep(0);render()}
 
 async function run(src){
-  if(busy)return;busy=true;$('model').disabled=true;
+  if(busy)return;busy=true;renderModel();$('err').classList.remove('on');
   try{
     img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('照片讀不到，請換一張'));i.src=src});
-    dets=[];render();
-    const k=$('model').value,ses=await getSession(k);
-    setStatus('辨識中…',null);await new Promise(r=>setTimeout(r,30));
+    dets=[];sel=-1;tab=null;$('upload').hidden=true;$('photo').hidden=false;render();
+    setStep(1);$('ovl').classList.add('on');setLoad(0);setMeta('辨識中…');setStatus('準備中',null);
+    const ses=await getSession(modelKey);setLoad(1);
+    setStatus('通常只要幾秒，請稍候',null);await new Promise(r=>setTimeout(r,30));
     const {t,s,px,py}=letterbox(img),t0=performance.now();
     const o=await ses.run({[ses.inputNames[0]]:new ort.Tensor('float32',t,[1,3,640,640])});
-    const ms=performance.now()-t0;dets=decode(o[ses.outputNames[0]].data,s,px,py);
-    render();setStatus(`完成：${k==='v3'?'大模型 v3':'小模型'}，辨識 ${(ms/1000).toFixed(1)} 秒。點下方任一顆看藥品資訊與用藥提醒。`,null);
-  }catch(e){setStatus('出錯了：'+(e&&e.message||e)+'。可以重新整理頁面，或改用小模型再試。',null)}
-  finally{busy=false;$('model').disabled=false}
+    lastMs=performance.now()-t0;dets=decode(o[ses.outputNames[0]].data,s,px,py);
+    setLoad(rx.size?2:3);
+    setMeta(`${modelKey==='v3'?'精準模式':'快速模式'}・找到 ${dets.length} 顆・${(lastMs/1000).toFixed(1)} 秒`);setStep(3);
+  }catch(e){$('err').innerHTML=ic('alert')+'<span>出錯了：'+esc(e&&e.message||e)+'。可以重新整理頁面，或改用快速模式再試。</span>';$('err').classList.add('on');setMeta('辨識失敗');setStep(img?1:0)}
+  finally{busy=false;$('ovl').classList.remove('on');renderModel();render()}
 }
-
 function openDrug(i){
   const d=dets[i],j=judge(d),dr=D[j.id],c=CARE[dr.careType];
   const top3=d.probs.map((p,k)=>[p,k]).sort((a,b)=>b[0]-a[0]).slice(0,3).filter(x=>x[0]>=0.05).map(([p,k])=>`${D[ORDER[k]].nameZh} ${Math.round(p*100)}%`).join('、');
@@ -313,20 +454,27 @@ function openDrug(i){
 function closeDlg(){$('dlg').classList.remove('open')}
 $('dlg').addEventListener('click',e=>{if(e.target.id==='dlg')closeDlg()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDlg()});
-$('list').addEventListener('click',e=>{const b=e.target.closest('.pill');if(b)openDrug(+b.dataset.i)});
-
+$('list').addEventListener('click',e=>{const info=e.target.closest('[data-info]');if(info){openDrug(+info.dataset.info);return}const b=e.target.closest('.li[data-i]');if(b)select(+b.dataset.i,false)});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(b){tab=b.dataset.t;render()}});
 $('chips').innerHTML=ORDER.map(id=>`<button class="chip" data-id="${id}" aria-pressed="false">${esc(D[id].nameZh)}</button>`).join('');
-$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const id=b.dataset.id;rx.has(id)?rx.delete(id):rx.set(id,1);renderRx()});
-$('presets').innerHTML=PRESETS.map((p,i)=>`<button class="preset" data-p="${i}">${esc(p.name)}</button>`).join('');
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const id=b.dataset.id;rx.has(id)?rx.delete(id):rx.set(id,1);extra='';renderRx()});
+$('presets').insertAdjacentHTML('beforeend',PRESETS.map((p,i)=>`<button class="preset${p.name==='清除藥單'?' clr':''}" data-p="${i}">${esc(p.name)}</button>`).join(''));
 $('presets').addEventListener('click',e=>{const b=e.target.closest('.preset');if(!b)return;const p=PRESETS[+b.dataset.p];rx=new Map(Object.entries(p.rx));extra=p.extra||'';renderRx()});
 $('counts').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(!b)return;const id=b.dataset.id,n=Math.max(1,Math.min(20,(rx.get(id)||1)+ +b.dataset.d));rx.set(id,n);renderRx()});
+$('model').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b||busy||b.dataset.k===modelKey)return;modelKey=b.dataset.k;renderModel();if(img)run(img.src)});
 {let on=false;try{on=localStorage.getItem('pillBig')==='1'}catch(e){}
  const setBig=v=>{on=v;document.documentElement.classList.toggle('big',v);$('bigBtn').setAttribute('aria-pressed',v);$('bigBtn').textContent=v?'一般字體':'大字模式';try{localStorage.setItem('pillBig',v?'1':'0')}catch(e){}if(img)draw()};
  setBig(on);$('bigBtn').onclick=()=>setBig(!on);}
-$('file').addEventListener('change',e=>{const f=e.target.files[0];if(f){if(cur)URL.revokeObjectURL(cur);cur=URL.createObjectURL(f);run(cur)}e.target.value=''});
+const pick=f=>{if(!f)return;if(cur)URL.revokeObjectURL(cur);cur=URL.createObjectURL(f);run(cur)};
+['file','cam'].forEach(id=>$(id).addEventListener('change',e=>{pick(e.target.files[0]);e.target.value=''}));
+const dz=$('drop');['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('over')}));
+['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('over')}));
+dz.addEventListener('drop',e=>{const f=[...(e.dataTransfer&&e.dataTransfer.files||[])].find(f=>f.type.startsWith('image/'));pick(f)});
 $('s1').onclick=()=>run('samples/sample1.jpg');
 $('s2').onclick=()=>run('samples/sample2.jpg');
-$('model').addEventListener('change',()=>{if(img&&!busy)run(img.src)});
+$('again').onclick=reset;
+$('dl').onclick=()=>{const c=document.createElement('canvas');const keep=sel;sel=-1;paint(c,true);sel=keep;c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='藥丸辨識結果.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)},'image/png')};
+renderModel();setStep(0);render();
 }
 </script>
 </body>
