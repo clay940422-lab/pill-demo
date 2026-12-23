@@ -43,6 +43,7 @@ svg.ic{width:1.15em;height:1.15em;flex:none;vertical-align:-.2em}
 .bigbtn{min-height:38px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:700;cursor:pointer;font-size:14px}
 .bigbtn[aria-pressed=true]{background:var(--br);border-color:var(--br);color:#fff}
 @media(max-width:760px){.steps{display:none}.priv span{display:none}}
+@media(max-width:640px){.drop{padding:16px 12px!important}.drop .dic,.drop>b,.drop>b+small{display:none!important}.samples>span{flex-basis:100%}.smp{flex:1 1 0;justify-content:center}}
 
 /* 版面 */
 main.wrap{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:24px;padding-top:24px;padding-bottom:24px;align-items:start}
@@ -136,6 +137,7 @@ label.file{position:relative;overflow:hidden}label.file input{position:absolute;
 .presets{font-size:13px;color:var(--mut);margin-top:12px;display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center}
 .preset{border:0;background:none;color:var(--br);font-weight:700;cursor:pointer;padding:4px 0;font-size:13.5px}
 .preset.clr{color:var(--mut)}
+.quick{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 2px;font-size:13.5px;font-weight:700;color:var(--ink2)}.quick[hidden]{display:none}.quick .btn[aria-pressed=true]{border-color:var(--br);background:var(--br50);color:var(--br)}
 #counts{margin-top:12px;display:flex;flex-direction:column;gap:6px}
 .crow{display:flex;align-items:center;gap:10px;padding:5px 6px 5px 12px;border:1px solid var(--line);border-radius:12px}
 .crow span{flex:1;font-weight:700}
@@ -187,8 +189,8 @@ footer p{margin:4px 0}
    <small>支援 JPG／PNG・建議深色背景、藥丸不要重疊、手機離藥丸約 15 公分</small>
   </div>
   <div class="samples"><span>沒有藥丸？試試範例照：</span>
-   <button class="smp" id="s1"><img src="samples/sample1.jpg" alt=""><small>範例照 1</small></button>
-   <button class="smp" id="s2"><img src="samples/sample2.jpg" alt=""><small>範例照 2</small></button></div>
+   <button class="smp" id="s1"><img src="samples/demo1.jpg" alt=""><small>範例照 1</small></button>
+   <button class="smp" id="s2"><img src="samples/demo2.jpg" alt=""><small>範例照 2</small></button></div>
  </div>
  <div id="photo" hidden>
   <div class="tool"><button class="btn sm" id="again"><i data-ic="back"></i>換一張照片</button><span class="meta" id="status"></span><button class="btn sm" id="dl" disabled><i data-ic="download"></i>下載結果圖</button></div>
@@ -205,6 +207,7 @@ footer p{margin:4px 0}
 <aside class="side">
  <div class="card" id="resCard" hidden>
   <div class="sumbar" id="sumbar"><div class="sic" id="sic"></div><div><b id="sumT"></b><small id="sumS"></small></div></div>
+  <div class="quick" id="quick" hidden><span>試試藥單核對：</span><button class="btn sm" data-q="0" aria-pressed="false">藥單正確</button><button class="btn sm" data-q="1" aria-pressed="false">放錯 1 顆</button></div>
   <div class="legend" id="legend"></div>
   <div class="tabs" id="tabs" role="tablist"></div>
   <div class="list" id="list"></div>
@@ -229,7 +232,7 @@ footer p{margin:4px 0}
 <div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dName"><div class="sheet" id="sheet"></div></div>
 
 <footer class="wrap">
-<p>模型：YOLOv9（快速＝YOLOv9-S、精準＝v3 YOLOv9-C），在瀏覽器以 ONNX Runtime Web 執行。59 張獨立考題上，v3 正確率 80.1%、小模型 69.4%，只代表該批照片。</p>
+<p>模型：YOLOv9（快速＝YOLOv9-S、精準＝v3 YOLOv9-C），在瀏覽器以 ONNX Runtime Web 執行。獨立考題的逐顆正確率：黑色托盤 90 張，精準 98.3%、快速 91.8%；白色背景 59 張，精準 80.1%、快速 69.4%，只代表該批照片。</p>
 <p>藥品資料取自食藥署公開資料，用藥類型依公開衛教資料整理，未經藥師審閱。WCE 2026 ID151 ｜ 龍華科技大學 電子工程系</p>
 </footer>
 
@@ -244,12 +247,15 @@ const CARE={long_term:['長期用藥（或依醫囑備用）','先看藥袋：�
 const ANS=[['still','還很明顯','請依藥袋指示服用；超過藥袋天數仍未改善，請回診。'],['better','好很多','這類藥一般是症狀緩解用藥。是否繼續服用，請依藥袋指示或詢問醫師、藥師。'],['gone','完全沒了','這類藥一般是症狀緩解用藥。是否繼續服用，請依藥袋指示或詢問醫師、藥師。'],['worse','變嚴重','症狀變嚴重，請盡快回診。']];
 const MODELS={small:{n:2,base:'models/small.part',size:28728729},v3:{n:6,base:'models/v3.part',size:101261524}};
 const PRESETS=[
- {name:'範例照 1 的藥單',rx:{mo_yan:1,ai_shu_teng:1,qu_ke_ning:1,fan_min_bu:1,lai_suo:2,xin_lu:1,mian_ti:1,bi_shu_ke:1}},
- {name:'範例照 2 的藥單',rx:{wu_yan:1,qu_ke_ning:2,wei_zhi_meng:1}},
+ {name:'範例照 1 的藥單',rx:{mian_ti:1,wei_zhi_meng:1,xin_lu:1,fan_min_bu:1,qu_ke_ning:1,wu_yan:1}},
+ {name:'範例照 2 的藥單',rx:{qu_ke_ning:1,mo_yan:1,lai_suo:1,bi_shu_ke:1,wei_zhi_meng:1,ai_shu_teng:1}},
  {name:'樣本 A：感冒',rx:{ai_shu_teng:1,qu_ke_ning:1,bi_shu_ke:1,wu_yan:1,lai_suo:1}},
  {name:'樣本 B：腸胃',rx:{wei_zhi_meng:1,mo_yan:1,mian_ti:1}},
  {name:'樣本 C：慢性',rx:{xin_lu:1,fan_min_bu:1,wei_zhi_meng:1},extra:'藥單上另有 1 項 Amoxicillin 500mg 不在本系統的 10 種藥資料庫，照片無法確認，請詢問藥師。'},
  {name:'清除藥單',rx:{}}];
+// 範例照專用：[藥單正確, 放錯 1 顆]（放錯＝照片裡有一顆不在藥單上，藥單上也少一種）
+const DEMO={1:[PRESETS[0].rx,{ai_shu_teng:1,wei_zhi_meng:1,xin_lu:1,fan_min_bu:1,qu_ke_ning:1,wu_yan:1}],2:[PRESETS[1].rx,{qu_ke_ning:1,mo_yan:1,lai_suo:1,xin_lu:1,wei_zhi_meng:1,ai_shu_teng:1}]};
+let demo=0,demoRx=-1,rxDemo=false;   // rxDemo：目前的藥單是用「藥單正確／放錯 1 顆」帶入的，換照片時要清掉
 const CONF=0.25,IOU=0.45,MIN_ALT=0.15,LOW=0.5;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -386,6 +392,7 @@ function render(){
   const done=!!img&&!busy;
   $('resCard').hidden=!done;$('sideNote').hidden=done;$('dl').disabled=!done||!dets.length;
   if(!done)return;
+  $('quick').hidden=!demo||!dets.length;$('quick').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.q===demoRx));
   const [t,s,c,i]=summary();$('sumbar').style.setProperty('--c',c);$('sic').innerHTML=ic(i);$('sumT').textContent=t;$('sumT').style.color=c==='var(--ok)'?c:'';$('sumS').textContent=s;
   const cnt={};dets.forEach(d=>{const s=judge(d).state||'';cnt[s]=(cnt[s]||0)+1});
   $('legend').innerHTML=[['on','符合','var(--ok)'],['fix','請確認','var(--warn)'],['low','不確定','var(--unsure)'],['no','藥單沒有','var(--bad)'],['','AI 候選','var(--br)']].filter(([k])=>cnt[k]).map(([k,n,c])=>`<span style="--c:${c}">${n} ${cnt[k]}</span>`).join('');
@@ -457,21 +464,24 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDlg()});
 $('list').addEventListener('click',e=>{const info=e.target.closest('[data-info]');if(info){openDrug(+info.dataset.info);return}const b=e.target.closest('.li[data-i]');if(b)select(+b.dataset.i,false)});
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(b){tab=b.dataset.t;render()}});
 $('chips').innerHTML=ORDER.map(id=>`<button class="chip" data-id="${id}" aria-pressed="false">${esc(D[id].nameZh)}</button>`).join('');
-$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const id=b.dataset.id;rx.has(id)?rx.delete(id):rx.set(id,1);extra='';renderRx()});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const id=b.dataset.id;rx.has(id)?rx.delete(id):rx.set(id,1);extra='';demoRx=-1;rxDemo=false;renderRx()});
 $('presets').insertAdjacentHTML('beforeend',PRESETS.map((p,i)=>`<button class="preset${p.name==='清除藥單'?' clr':''}" data-p="${i}">${esc(p.name)}</button>`).join(''));
-$('presets').addEventListener('click',e=>{const b=e.target.closest('.preset');if(!b)return;const p=PRESETS[+b.dataset.p];rx=new Map(Object.entries(p.rx));extra=p.extra||'';renderRx()});
-$('counts').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(!b)return;const id=b.dataset.id,n=Math.max(1,Math.min(20,(rx.get(id)||1)+ +b.dataset.d));rx.set(id,n);renderRx()});
+$('presets').addEventListener('click',e=>{const b=e.target.closest('.preset');if(!b)return;const p=PRESETS[+b.dataset.p];rx=new Map(Object.entries(p.rx));extra=p.extra||'';demoRx=demo&&p.rx===DEMO[demo][0]?0:-1;rxDemo=false;renderRx()});
+$('quick').addEventListener('click',e=>{const b=e.target.closest('button[data-q]');if(!b||!demo)return;demoRx=+b.dataset.q;rx=new Map(Object.entries(DEMO[demo][demoRx]));extra='';rxDemo=true;tab=demoRx?'attn':'all';renderRx()});
+$('counts').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(!b)return;const id=b.dataset.id,n=Math.max(1,Math.min(20,(rx.get(id)||1)+ +b.dataset.d));rx.set(id,n);demoRx=-1;rxDemo=false;renderRx()});
 $('model').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b||busy||b.dataset.k===modelKey)return;modelKey=b.dataset.k;renderModel();if(img)run(img.src)});
 {let on=false;try{on=localStorage.getItem('pillBig')==='1'}catch(e){}
  const setBig=v=>{on=v;document.documentElement.classList.toggle('big',v);$('bigBtn').setAttribute('aria-pressed',v);$('bigBtn').textContent=v?'一般字體':'大字模式';try{localStorage.setItem('pillBig',v?'1':'0')}catch(e){}if(img)draw()};
  setBig(on);$('bigBtn').onclick=()=>setBig(!on);}
-const pick=f=>{if(!f)return;if(cur)URL.revokeObjectURL(cur);cur=URL.createObjectURL(f);run(cur)};
+const pick=f=>{if(!f)return;clearDemoRx();demo=0;demoRx=-1;if(cur)URL.revokeObjectURL(cur);cur=URL.createObjectURL(f);run(cur)};
 ['file','cam'].forEach(id=>$(id).addEventListener('change',e=>{pick(e.target.files[0]);e.target.value=''}));
 const dz=$('drop');['dragenter','dragover'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('over')}));
 ['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('over')}));
 dz.addEventListener('drop',e=>{const f=[...(e.dataTransfer&&e.dataTransfer.files||[])].find(f=>f.type.startsWith('image/'));pick(f)});
-$('s1').onclick=()=>run('samples/sample1.jpg');
-$('s2').onclick=()=>run('samples/sample2.jpg');
+const clearDemoRx=()=>{if(rxDemo){rx=new Map();extra='';rxDemo=false;renderRx()}};
+const sample=k=>{if(busy)return;clearDemoRx();demo=k;demoRx=DEMO[k].findIndex(m=>rx.size&&rx.size===Object.keys(m).length&&Object.entries(m).every(([i,n])=>rx.get(i)===n));run(`samples/demo${k}.jpg`)};
+$('s1').onclick=()=>sample(1);
+$('s2').onclick=()=>sample(2);
 $('again').onclick=reset;
 $('dl').onclick=()=>{const c=document.createElement('canvas');const keep=sel;sel=-1;paint(c,true);sel=keep;c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='藥丸辨識結果.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)},'image/png')};
 renderModel();setStep(0);render();
